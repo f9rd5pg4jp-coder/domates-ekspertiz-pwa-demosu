@@ -1,7 +1,7 @@
 // Uçtan uca test: telefon öykünmesi, gerçek model, gerçek Service Worker. Çevrimdışı bölümde sunucu gerçekten kapatılır.
 import { createRequire } from 'node:module'; import { spawn, execFileSync } from 'node:child_process'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import a from 'node:assert/strict';
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire(execFileSync('npm', ['root', '-g']).toString().trim() + '/')('playwright'); }
-const yol = p => fileURLToPath(new URL(p, import.meta.url)), C = yol('cikti/'), PORT = 8099, FOTO = yol('veri/domates.jpg'), FOTO2 = process.env.SERA_FOTO || FOTO; mkdirSync(C, { recursive: true });
+const yol = p => fileURLToPath(new URL(p, import.meta.url)), C = yol('cikti/'), PORT = 8099, ALT = process.env.ALT_YOL || '/', FOTO = yol('veri/domates.jpg'), FOTO2 = process.env.SERA_FOTO || FOTO; mkdirSync(C, { recursive: true });
 execFileSync('node', [yol('../araclar/surum.mjs')]);
 const sunucu = spawn('node', [yol('../araclar/sunucu.mjs')], { env: { ...process.env, PORT } }); await new Promise(r => sunucu.stdout.once('data', r));
 const t0 = Date.now(), ok = m => console.log(`✓ ${((Date.now() - t0) / 1000).toFixed(0)}s ${m}`);
@@ -14,13 +14,13 @@ const cek = async (et, f) => { await p.locator('label.dosya', { hasText: et }).f
 const ornek = async (l, L) => { for (const v of L) { const i = p.getByLabel(l); await i.fill(v); await i.press('Enter'); } };
 const pdfAl = async n => { await p.getByText('PDF raporu hazır').waitFor(); const [d] = await Promise.all([p.waitForEvent('download'), bas('İndir')]); await d.saveAs(C + n); a.equal(readFileSync(C + n).subarray(0, 5).toString(), '%PDF-'); await bas('Kapat'); a.match(d.suggestedFilename(), /^Ekspertiz_[\w-]+\.pdf$/); return d.suggestedFilename(); };
 try {
-  await p.goto(`http://localhost:${PORT}/`);
+  await p.goto(`http://localhost:${PORT}${ALT}`);
   const kod = await p.locator('.kod').innerText(); await ss('01-lisans');
   await yaz('Lisans anahtarı', 'DEKS-abc.def'); await bas('Etkinleştir'); await p.getByText('geçersiz veya eksik').waitFor();
   const lis = k => execFileSync('node', [yol('../araclar/lisans.mjs'), 'ver', 'Deneme Uzmanı', k]).toString();
   await yaz('Lisans anahtarı', lis('ABCD-1234-ABCD-1234')); await bas('Etkinleştir'); await p.getByText('başka bir cihaz').waitFor();
   await yaz('Lisans anahtarı', lis(kod)); await bas('Etkinleştir'); await p.getByText('adına lisanslı').waitFor(); ok('lisans: bozuk ve başka cihaz reddedildi, doğru olan açıldı');
-  const y = await ctx.newPage(); izle(y); await y.goto(`http://localhost:${PORT}/yonetici.html`); await y.getByLabel('Özel anahtarınız').fill(readFileSync(yol('../gizli/ozel-anahtar.txt'), 'utf8')); await y.getByLabel('Kişinin adı').fill('Ali'); await y.getByLabel('Cihaz kodu').fill(kod.toLowerCase()); await y.getByRole('button', { name: 'Lisans oluştur' }).click(); const uret = await y.getByLabel('Bu metni kişiye gönderin').inputValue(); a.equal((await y.evaluate(async m => (await import('./js/lisans.js')).lisansDogrula(m), uret)).ad, 'Ali'); await y.close(); ok('yönetici sayfası geçerli lisans üretti');
+  const y = await ctx.newPage(); izle(y); await y.goto(`http://localhost:${PORT}${ALT}yonetici.html`); await y.getByLabel('Özel anahtarınız').fill(readFileSync(yol('../gizli/ozel-anahtar.txt'), 'utf8')); await y.getByLabel('Kişinin adı').fill('Ali'); await y.getByLabel('Cihaz kodu').fill(kod.toLowerCase()); await y.getByRole('button', { name: 'Lisans oluştur' }).click(); const uret = await y.getByLabel('Bu metni kişiye gönderin').inputValue(); a.equal((await y.evaluate(async m => (await import('./js/lisans.js')).lisansDogrula(m), uret)).ad, 'Ali'); await y.close(); ok('yönetici sayfası geçerli lisans üretti');
   await bas('Modeli indir'); await p.getByText('İnternetsiz kullanıma hazır').waitFor({ timeout: 60000 }); await ss('02-ana'); ok('model indirildi, çevrimdışı hazır');
 
   await bas('Yeni Ekspertiz'); await yaz('Üretici adı', 'Şükrü Çağlayan'); await yaz('Telefon numarası', '0555 000 00 00'); await yaz('Sera konumu', 'Kınık, Kaş'); await bas('Bulunduğum konumu ekle'); await p.getByText('GPS: 36.2').waitFor();
@@ -45,7 +45,7 @@ try {
 
   // ---- ÇEVRİMDIŞI: sunucu kapatılır, ağ kesilir, uygulama sıfırdan açılır
   sunucu.kill(); await new Promise(r => sunucu.once('exit', r)); await ctx.setOffline(true); await p.close(); p = await ctx.newPage(); izle(p); const K = p.locator('.tuvalkap canvas');
-  await p.goto(`http://localhost:${PORT}/`); await p.getByText('İnternetsiz kullanıma hazır').waitFor(); ok('çevrimdışı: uygulama kapalı sunucuyla açıldı');
+  await p.goto(`http://localhost:${PORT}${ALT}`); await p.getByText('İnternetsiz kullanıma hazır').waitFor(); ok('çevrimdışı: uygulama kapalı sunucuyla açıldı');
   await bas('Yeni Ekspertiz'); await yaz('Üretici adı', 'İnternetsiz Üretici'); await p.locator('.adimlar button', { hasText: 'Meyve' }).click(); await p.getByRole('checkbox', { name: 'Çatlama' }).click(); await p.locator('.adimlar button', { hasText: 'Fotoğraf' }).click(); await cek('Domates', FOTO); await p.getByRole('button', { name: 'Domatesleri analiz et' }).click(); await p.getByText('Analiz sonucu').waitFor({ timeout: 90000 }); a.equal(+(await p.locator('.buyuk b').first().innerText()), say); ok('çevrimdışı: yeni kayıt, kontrol listesi, fotoğraf ve analiz'); await bas('Geri');
   await p.locator('.adimlar button', { hasText: 'Özet' }).click(); await bas('PDF raporu oluştur'); await pdfAl('rapor-cevrimdisi.pdf'); ok('çevrimdışı: PDF');
   await bas('Bitir'); await bas('Geçmiş Kayıtlar'); await p.getByText('2 kayıt').waitFor(); await yaz('Üretici adı ara', 'şükrü'); await p.getByText('1 kayıt').waitFor(); await ss('13-gecmis'); await yaz('Başlangıç', '2099-01-01'); await p.getByText('0 kayıt').waitFor(); await yaz('Başlangıç', ''); await bas('Şükrü Çağlayan'); await p.locator('.adimlar').waitFor(); a.equal(await p.getByLabel('Üretici adı').inputValue(), 'Şükrü Çağlayan'); ok('çevrimdışı: arama, eski kaydı açma');

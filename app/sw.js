@@ -5,7 +5,7 @@ const LISTE = ["./","font/FiraSans-Regular.ttf","font/FiraSans-SemiBold.ttf","ik
 const CEKIRDEK = 'cekirdek-' + SURUM;
 self.addEventListener('install', e => e.waitUntil(caches.open(CEKIRDEK).then(c => c.addAll(LISTE.map(u => new Request(u, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== CEKIRDEK && k !== BUYUK) await caches.delete(k);
+  for (const k of await caches.keys()) if (/^(cekirdek|buyuk)-/.test(k) && k !== CEKIRDEK && k !== BUYUK) await caches.delete(k);
   await self.clients.claim();
 })()));
 self.addEventListener('message', e => e.data === 'gec' && self.skipWaiting());

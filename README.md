@@ -6,7 +6,11 @@ Serada domates alım ekspertizi için Türkçe, çevrimdışı çalışan telefo
 
 Telefonda kamera, çevrimdışı çalışma ve lisans için **https** adres şarttır. `app/` klasörü düz statik sitedir; herhangi bir barındırmaya konabilir (Netlify, Cloudflare Pages, GitHub Pages, kendi alan adınız).
 
-Örnek, Netlify: ücretsiz hesap açın, elle yayınlama (*Deploy manually*) alanına `app` klasörünü sürükleyin.
+**GitHub Pages:** Depoda *Settings → Pages → Source: GitHub Actions* seçin, sonra *Actions → GitHub Pages yayını → Run workflow*. Bundan sonra `main`e her gönderim testlerden geçerse kendiliğinden yayınlanır. Yalnızca `app/` klasörü yayınlanır.
+
+Adres: https://f9rd5pg4jp-coder.github.io/domates-ekspertiz-pwa-demosu/
+
+Gizli depoda Pages, ücretli GitHub planı ister; ücretsiz planda deponun herkese açık olması gerekir. Her iki durumda da site adresi herkese açıktır.
 
 **Adresi sonradan değiştirmeyin.** Kayıtlar ve lisans, adrese bağlıdır.
 
