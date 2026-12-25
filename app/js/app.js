@@ -157,12 +157,14 @@ function fotoDeger(ad, anahtar, alanAd, birim, yok, aciklama, ek = {}) {
 }
 function tonajGirdi(fire = true) {
   const t = K.tonaj; t.kaynak ||= 'elle'; t.uygunSinif ||= ['donme', 'turuncu', 'kirmizi'];
-  const sec = secim(t, 'kaynak', [['foto', '📷 Fotoğraftan'], ['elle', '✍ Elle gir']], () => { degisti(); ciz(); }, { ad: 'Tonaj kaynağı' });
+  const once = t.kaynak, cek = cekici('📷 Tek bitki çek', 'bitki', true);
+  // Zaten seçiliyken “Fotoğraftan”a basmak kamerayı açar
+  const sec = secim(t, 'kaynak', [['foto', '📷 Fotoğraftan'], ['elle', '✍ Elle gir']], v => { if (v === 'foto' && once === 'foto') return cek.querySelector('input').click(); degisti(); ciz(); }, { ad: 'Tonaj kaynağı' });
   if (t.kaynak === 'elle') return [sec, bitkiSayisi(), ortVeyaOrnek(t, 'meyveOrnek', 'meyveOrt', 'Bitki başına meyve', 'adet', 'Bir bitkideki meyve', [0, 1000]), h('br'), ortVeyaOrnek(t, 'agirlikOrnek', 'agirlikOrt', 'Meyve ağırlığı', 'gram', 'Bir meyvenin ağırlığı', [1, 2000]), h('br'),
     yuzdeAlan('Hasada uygun ürün', t, 'uygunOran', [50, 70, 80, 90, 100]), fire && yuzdeAlan('Fire', t, 'fire', [3, 5, 8, 10, 15], 'Fiyat hesabında da bu fire oranı kullanılır.')];
   const f = t.foto, B = F.filter(x => x.tur === 'bitki');
   const sinif = h('div', { class: 'secim', role: 'group', 'aria-label': 'Hasada uygun sayılan olgunluklar' }, OLGUNLUK.map(([k, ad]) => { const b = h('button', { type: 'button', class: 'sec', 'aria-pressed': String(t.uygunSinif.includes(k)), onclick: () => { t.uygunSinif = t.uygunSinif.includes(k) ? t.uygunSinif.filter(x => x !== k) : [...t.uygunSinif, k]; b.setAttribute('aria-pressed', String(t.uygunSinif.includes(k))); degisti(); } }, ad); return b; }));
-  return [sec, h('p', {}, 'Seranın farklı yerlerinden birkaç bitkiyi tek tek, baştan aşağı görünecek şekilde çekin ve analiz edin. Yanlarına banka kartı veya cetvel koyarsanız ağırlık da tahmin edilir.'), h('div', { class: 'cekim' }, cekici('📷 Tek bitki çek', 'bitki', true), cekici('Galeriden seç', 'bitki', false, 'ikincil')), fotoIzgara(B), h('br'), bitkiSayisi(),
+  return [sec, h('p', {}, 'Seranın farklı yerlerinden birkaç bitkiyi tek tek, baştan aşağı görünecek şekilde çekin ve analiz edin. Yanlarına banka kartı veya cetvel koyarsanız ağırlık da tahmin edilir.'), h('div', { class: 'cekim' }, cek, cekici('Galeriden seç', 'bitki', false, 'ikincil')), fotoIzgara(B), h('br'), bitkiSayisi(),
     fotoDeger('Bitki başına meyve', 'meyve', 'meyveDuz', 'adet', 'analiz edilmiş tek bitki fotoğrafı gerekli.', () => `${f.bitkiFoto} fotoğraf, ${sayi(f.bitki)} bitki, ${sayi(f.gorunen)} görünen domates.` + (f.katsayi != null ? ` Arkada kalanlar eklendi (×${sayi(f.katsayi, 2)}).` : '')),
     f?.meyve != null && f.katsayi == null && canli(() => t.meyveDuz == null && bilgi('Yaprak arkasındaki domatesler sayılmadı; tonaj gerçekten düşük çıkabilir. Bitki fotoğrafını açıp arkada kalan domates sayısını yazın.', 'uyari')),
     fotoDeger('Meyve ağırlığı', 'agirlik', 'agirlikDuz', 'gram', 'kart veya cetvelle ölçülmüş fotoğraf gerekli.', () => `Referans ölçülü ${sayi(f.agirlikAdet)} domatesin boyutundan yaklaşık hesap. Birkaç domates tartıp karşılaştırın; uzun tiplerde hata büyür.`),

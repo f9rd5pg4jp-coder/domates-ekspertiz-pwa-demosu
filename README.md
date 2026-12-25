@@ -1,4 +1,4 @@
-# Domates Ekspertiz (demo 0.3.0)
+# Domates Ekspertiz (demo 0.3.1)
 
 Serada domates alım ekspertizi için Türkçe, çevrimdışı çalışan telefon uygulaması (PWA). Sunucu gerekmez; bütün veriler telefonda kalır.
 
