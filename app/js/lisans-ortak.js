@@ -1,6 +1,8 @@
 export const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, IMZ = { name: 'ECDSA', hash: 'SHA-256' }, ON_EK = 'DEKS-';
 export const b64y = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const b64c = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+/** Mesajdan lisansı ayıklar: başındaki/sonundaki yazı, tırnak, satır sonu ve görünmez karakterler sorun olmasın */
+export const lisansAyikla = m => { const s = String(m || '').replace(/[\s\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]/g, '').replace(/[\u2010-\u2015\u2212]/g, '-'), r = s.match(/DEKS-([\w-]+\.[\w-]{86})/i); return r ? ON_EK + r[1] : null; };
 const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // I, L, O, U yok: telefonda okurken karışmasın
 export async function cihazKodu(ham) {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', ham));

@@ -18,8 +18,9 @@ try {
   const kod = await p.locator('.kod').innerText(); await ss('01-lisans');
   await yaz('Lisans anahtarı', 'DEKS-abc.def'); await bas('Etkinleştir'); await p.getByText('geçersiz veya eksik').waitFor();
   const lis = k => execFileSync('node', [yol('../araclar/lisans.mjs'), 'ver', 'Deneme Uzmanı', k]).toString();
-  await yaz('Lisans anahtarı', lis('ABCD-1234-ABCD-1234')); await bas('Etkinleştir'); await p.getByText('başka bir cihaz').waitFor();
-  await yaz('Lisans anahtarı', lis(kod)); await bas('Etkinleştir'); await p.getByText('adına lisanslı').waitFor(); ok('lisans: bozuk ve başka cihaz reddedildi, doğru olan açıldı');
+  await yaz('Lisans anahtarı', lis('ABCD-1234-ABCD-1234')); await bas('Etkinleştir'); await p.getByText('Bu cihazın kodu: ' + kod).waitFor();
+  await yaz('Lisans anahtarı', kod); await bas('Etkinleştir'); await p.getByText('cihaz kodunu değil').waitFor();
+  await yaz('Lisans anahtarı', 'Buyur: ' + lis(kod) + ' kolay gelsin'); await bas('Etkinleştir'); await p.getByText('adına lisanslı').waitFor(); ok('lisans: bozuk ve başka cihaz reddedildi, doğru olan açıldı');
   const y = await ctx.newPage(); izle(y); await y.goto(`http://localhost:${PORT}${ALT}yonetici.html`); await y.getByLabel('Özel anahtarınız').fill(readFileSync(yol('../gizli/ozel-anahtar.txt'), 'utf8')); await y.getByLabel('Kişinin adı').fill('Ali'); await y.getByLabel('Cihaz kodu').fill(kod.toLowerCase()); await y.getByRole('button', { name: 'Lisans oluştur' }).click(); const uret = await y.getByLabel('Bu metni kişiye gönderin').inputValue(); a.equal((await y.evaluate(async m => (await import('./js/lisans.js')).lisansDogrula(m), uret)).ad, 'Ali'); await y.close(); ok('yönetici sayfası geçerli lisans üretti');
   await bas('Modeli indir'); await p.getByText('İnternetsiz kullanıma hazır').waitFor({ timeout: 60000 }); await ss('02-ana'); ok('model indirildi, çevrimdışı hazır');
 

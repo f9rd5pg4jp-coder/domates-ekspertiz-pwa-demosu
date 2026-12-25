@@ -379,7 +379,7 @@ async function lisansEkrani(hata) {
   const kod = await kodum(), o = { m: '' };
   const metin = `Domates Ekspertiz cihaz kodum: ${kod}`;
   return [ust('Domates Ekspertiz', 'Lisans etkinleştirme', null), h('main', {}, hata && bilgi(hata, 'kotu'),
-    kart('1. Cihaz kodunuzu gönderin', h('p', { class: 'kod' }, kod), dugme('Kodu gönder', async () => { if (navigator.share) await navigator.share({ text: metin }).catch(() => {}); else { await navigator.clipboard.writeText(metin); tost('Kod kopyalandı'); } }), h('small', {}, 'iPhone’da önce uygulamayı ana ekrana ekleyin ve oradan açın. Safari’deki kod ile ana ekrandaki kod farklıdır.')),
+    kart('1. Cihaz kodunuzu gönderin', h('p', { class: 'kod' }, kod), dugme('Kodu gönder', async () => { if (navigator.share) await navigator.share({ text: metin }).catch(() => {}); else { await navigator.clipboard.writeText(metin); tost('Kod kopyalandı'); } }), h('small', {}, 'Önce uygulamayı ana ekrana ekleyin ve oradaki simgeden açın. Tarayıcıdaki kod, simgeden açılınca görünen koddan farklı olabilir.')),
     kart('2. Lisans anahtarını yapıştırın', notAlani('Lisans anahtarı', o, 'm', null, 'DEKS-…'), dugme('Etkinleştir', async () => { lisans = await lisansEtkinlestir(o.m); navigator.storage?.persist?.(); tost(`Hoş geldiniz, ${lisans.ad}`); git('#/'); ciz(); })), bilgi('Etkinleştirme internet gerektirmez. Lisans yalnızca bu cihazda çalışır.'))];
 }
 
