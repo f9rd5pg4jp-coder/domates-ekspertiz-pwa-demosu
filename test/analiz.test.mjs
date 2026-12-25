@@ -1,0 +1,14 @@
+import test from 'node:test'; import a from 'node:assert/strict';
+import { boyutlandir, ozetle, tekille, renkPaylari, olcekle, analizEt } from '../app/js/analiz.js';
+const K = (x, y, w, h = w, e = {}) => ({ x1: x, y1: y, x2: x + w, y2: y + h, olgunluk: 'kirmizi', curuk: false, renk: null, ...e });
+const L = [K(100, 100, 50), K(200, 100, 100), K(400, 100, 100), K(600, 100, 150), K(0, 300, 90)];
+test('referans yoksa mm verilmez, göreli sınıf verilir', () => { const B = boyutlandir(L, 1000, 800, null); a.ok(B.every(d => d.mm === null)); a.deepEqual(B.map(d => d.boyut), ['kucuk', 'orta', 'orta', 'buyuk', null]); });
+test('3 tam domatesten azında göreli sınıf uydurulmaz', () => a.equal(boyutlandir([L[0], L[1]], 1000, 800, null)[0].boyut, null));
+test('referansla mm: 85,6 mm kart = 107 px → 0,8 mm/px', () => { const B = boyutlandir(L, 1000, 800, { mm: 85.6, a: [0, 0], b: [107, 0] }); a.deepEqual(B.map(d => d.mm && Math.round(d.mm)), [40, 80, 80, 120, null]); a.deepEqual(B.map(d => d.boyut), ['kucuk', 'buyuk', 'buyuk', 'buyuk', null]); });
+test('tek noktalı/yarım referans mm üretmez', () => a.equal(boyutlandir(L, 1000, 800, { mm: 85.6, a: [0, 0] })[0].mm, null));
+test('elle düzeltme önceliklidir', () => { const o = ozetle([{ ...L[4], boyutElle: 'buyuk' }], 1000, 800, null); a.equal(o.kalibre.buyuk, 1); a.equal(o.duzeltilen, 1); });
+test('tekrar eden kutular teke iner', () => a.equal(tekille([{ ...K(0, 0, 100), g: 0.9 }, { ...K(5, 5, 100), g: 0.8 }, { ...K(300, 0, 100), g: 0.7 }]).length, 2));
+const duz = (r, g, b) => { const px = new Uint8ClampedArray(100 * 100 * 4); for (let i = 0; i < 1e4; i++) px.set([r, g, b, 255], i * 4); return { px, w: 100, h: 100 }; };
+test('renk payları', () => { a.equal(renkPaylari(duz(200, 30, 20), K(10, 10, 80)).kirmizi, 1); a.equal(renkPaylari(duz(240, 140, 20), K(10, 10, 80)).turuncu, 1); a.equal(renkPaylari(duz(90, 160, 50), K(10, 10, 80)).yesil, 1); a.equal(renkPaylari(duz(128, 128, 128), K(10, 10, 80)), null); });
+test('ölçekleme düz rengi korur', () => { for (const n of [37, 230]) for (const v of olcekle(duz(200, 100, 50).px, 100, 100, 0, 0, 100, 100, n, n).slice(0, n * n)) a.ok(Math.abs(v - 200 / 255) < 1e-4); });
+test('model bir şey bulmazsa sonuç boş; uydurma yok', async () => { const m = { tespit: async () => new Float32Array(5 * 8400), olgunluk: () => a.fail('çağrılmamalı') }; a.deepEqual(await analizEt(m, duz(200, 30, 20), {}, 'detay'), []); });

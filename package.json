@@ -1,0 +1,13 @@
+{
+  "name": "domates-ekspertiz",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "start": "node araclar/surum.mjs && node araclar/sunucu.mjs",
+    "surum": "node araclar/surum.mjs",
+    "test": "node --test test/hesap.test.mjs test/analiz.test.mjs test/lisans.test.mjs test/yedek.test.mjs",
+    "test:e2e": "node test/e2e.mjs"
+  }
+}

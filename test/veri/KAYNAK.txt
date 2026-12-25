@@ -1,0 +1,1 @@
+domates.jpg: tomato-sxsc7 veri seti (dai-tran-van, Roboflow Universe), CC BY 4.0. Modelin eğitiminde kullanılmamış test bölümünden.
