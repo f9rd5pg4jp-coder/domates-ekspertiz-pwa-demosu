@@ -177,7 +177,7 @@ export function ozetle(D, w, h, ref, esik) {
     kutular: B, toplam: B.length,
     olgunluk: say(['yesil', 'donme', 'turuncu', 'kirmizi'], d => d.olgunluk),
     kalibre: say(['kucuk', 'orta', 'buyuk'], d => d.boyut), olculmeyen: B.filter(d => !d.boyut).length,
-    curuk: B.filter(d => d.curuk).length, ortMm: ort(mm), ortKareYuzde: px.length ? (ort(px) / Math.max(w, h)) * 100 : null,
+    curuk: B.filter(d => d.curuk).length, lekeli: B.filter(d => d.leke?.length || d.lekeElle).length, lekeBakilan: B.filter(d => d.leke != null || d.lekeElle != null).length, ortMm: ort(mm), ortKareYuzde: px.length ? (ort(px) / Math.max(w, h)) * 100 : null,
     renk: R.length ? { yesil: ort(R.map(r => r.yesil)), turuncu: ort(R.map(r => r.turuncu)), kirmizi: ort(R.map(r => r.kirmizi)) } : null,
     duzeltilen: B.filter(d => d.elle || d.boyutElle).length,
   };

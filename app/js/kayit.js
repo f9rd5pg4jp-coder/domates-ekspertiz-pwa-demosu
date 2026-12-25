@@ -10,6 +10,7 @@ export const KONTROL = {
 export const SIDDET = [['hafif', 'Hafif'], ['orta', 'Orta'], ['agir', 'Ağır']];
 export const FOTO_TUR = { yaprak: 'Yaprak', govde: 'Gövde', meyve: 'Domates', sera: 'Sera genel', bitki: 'Tek bitki', ic: 'İç kesit' };
 export const ANALIZLI = ['meyve', 'sera', 'bitki'];
+export const YAPRAK_SONUC = { leke: 'Leke belirtisi var', renk: 'Sararma / renk veya kıvrılma belirtisi var', supheli: 'Küçük bir bölgede şüphe var', saglikli: 'Belirgin sorun görülmedi', yok: 'Yaprak bulunamadı' };
 export const OLGUNLUK = [['yesil', 'Yeşil'], ['donme', 'Dönmeye başlamış'], ['turuncu', 'Turuncu'], ['kirmizi', 'Kırmızı']];
 export const KALIBRE = [['kucuk', 'Küçük'], ['orta', 'Orta'], ['buyuk', 'Büyük']];
 export const BELIRTI = ['Çatlak', 'Leke', 'Çürüme'];
@@ -31,7 +32,7 @@ export function topluOzet(fotolar, esik) {
   const O = fotolar.map(f => fotoOzet(f, esik)).filter(Boolean);
   if (!O.length) return null;
   const t = (a, k) => Object.fromEntries(a.map(([x]) => [x, O.reduce((s, o) => s + o[k][x], 0)]));
-  return { foto: O.length, toplam: O.reduce((s, o) => s + o.toplam, 0), curuk: O.reduce((s, o) => s + o.curuk, 0), olgunluk: t(OLGUNLUK, 'olgunluk'), kalibre: t(KALIBRE, 'kalibre') };
+  return { foto: O.length, toplam: O.reduce((s, o) => s + o.toplam, 0), curuk: O.reduce((s, o) => s + o.curuk, 0), lekeli: O.reduce((s, o) => s + o.lekeli, 0), lekeBakilan: O.reduce((s, o) => s + o.lekeBakilan, 0), olgunluk: t(OLGUNLUK, 'olgunluk'), kalibre: t(KALIBRE, 'kalibre') };
 }
 /** Yaklaşık ağırlık (g): kutunun iki kenarından elipsoit hacmi × 0,97 g/cm³. Etiketli tartımla DOĞRULANMADI. */
 export const agirlikTahmin = (enMm, boyMm) => 0.97 * (Math.PI / 6) * Math.pow((enMm * boyMm) / 100, 1.5);

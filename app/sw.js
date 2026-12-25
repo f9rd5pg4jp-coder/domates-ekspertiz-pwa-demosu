@@ -1,7 +1,7 @@
 // OTOMATİK: SURUM, BUYUK ve LISTE satırlarını araclar/surum.mjs yazar.
-const SURUM = '0.2.0-3386366c28';
-const BUYUK = 'buyuk-e9352af96d';
-const LISTE = ["./","font/FiraSans-Regular.ttf","font/FiraSans-SemiBold.ttf","ikon/180.png","ikon/192.png","ikon/512.png","ikon/maskable.png","js/analiz-worker.js","js/analiz.js","js/app.js","js/db.js","js/foto.js","js/hesap.js","js/kayit.js","js/lisans-anahtari.js","js/lisans-ortak.js","js/lisans.js","js/pdf.js","js/sayi.js","js/surum.js","js/ui.js","js/yedek.js","js/yonetici.js","manifest.webmanifest","stil.css","vendor/jspdf.umd.min.js","vendor/ort.wasm.bundle.min.mjs"];
+const SURUM = '0.3.0-e759505701';
+const BUYUK = 'buyuk-fe5c168181';
+const LISTE = ["./","font/FiraSans-Regular.ttf","font/FiraSans-SemiBold.ttf","ikon/180.png","ikon/192.png","ikon/512.png","ikon/maskable.png","js/analiz-worker.js","js/analiz.js","js/app.js","js/db.js","js/foto.js","js/hesap.js","js/kayit.js","js/leke.js","js/lisans-anahtari.js","js/lisans-ortak.js","js/lisans.js","js/pdf.js","js/sayi.js","js/surum.js","js/ui.js","js/yedek.js","js/yonetici.js","manifest.webmanifest","stil.css","vendor/jspdf.umd.min.js","vendor/ort.wasm.bundle.min.mjs"];
 const CEKIRDEK = 'cekirdek-' + SURUM;
 self.addEventListener('install', e => e.waitUntil(caches.open(CEKIRDEK).then(c => c.addAll(LISTE.map(u => new Request(u, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil((async () => {

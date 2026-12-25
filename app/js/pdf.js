@@ -1,8 +1,9 @@
 // PDF raporu (jsPDF, tamamen cihazda). Türkçe harfler için gömülü Fira Sans.
-import { KONTROL, SIDDET, FOTO_TUR, OLGUNLUK, KALIBRE, TESHIS, TEMSIL, fotoOzet, topluOzet, dagilim } from './kayit.js';
+import { KONTROL, SIDDET, FOTO_TUR, OLGUNLUK, KALIBRE, TESHIS, TEMSIL, YAPRAK_SONUC, fotoOzet, topluOzet, dagilim } from './kayit.js';
 import { sayi, para, tarihYaz, girdi } from './sayi.js';
 import * as H from './hesap.js';
 import { fotoCiz } from './foto.js';
+import { yaprakOzet } from './leke.js';
 const b64 = b => new Promise(r => { const o = new FileReader(); o.onload = () => r(o.result.split(',')[1]); o.readAsDataURL(b); });
 async function yukle() {
   if (!window.jspdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../vendor/jspdf.umd.min.js', import.meta.url).href; s.onload = ok; s.onerror = () => no(new Error('PDF bileşeni yüklenemedi.')); document.head.append(s); });
@@ -87,13 +88,13 @@ export async function pdfOlustur(k, fotolar, { esik }) {
   if (fotolar.length) {
     const sira = ['sera', 'bitki', 'meyve', 'yaprak', 'govde', 'ic'];
     fotolar = [...fotolar].sort((a, b) => sira.indexOf(a.tur) - sira.indexOf(b.tur) || a.tarih - b.tarih);
-    if (T) { bolum('Fotoğraf analizi özeti', 40); satir('Analiz edilen fotoğraf', sayi(T.foto)); satir('Görünen domates (toplam)', sayi(T.toplam)); satir('Çürük şüphesi', sayi(T.curuk));
-      y += 1; paragraf('Yapay zekâ analizi prototiptir ve yalnızca görünen domatesleri sayar; kapanmış domatesler sayılmaz. Aynı domates birden çok fotoğrafta tekrar sayılmış olabilir. Boyutlar yaklaşıktır; referans ölçü yoksa mm değil, göreli sınıftır. Fotoğraf açısı ve perspektif ölçümü etkiler. K: küçük, O: orta, B: büyük; mor kutu: çürük şüphesi.', { p: 8.5 }); }
+    if (T) { bolum('Fotoğraf analizi özeti', 40); satir('Analiz edilen fotoğraf', sayi(T.foto)); satir('Görünen domates (toplam)', sayi(T.toplam)); satir('Çürük şüphesi', sayi(T.curuk)); satir('Leke şüphesi', T.lekeBakilan ? `${sayi(T.lekeli)} (${sayi(T.lekeBakilan)} domateste bakıldı)` : 'Bakılmadı');
+      y += 1; paragraf('Yapay zekâ analizi prototiptir ve yalnızca görünen domatesleri sayar; kapanmış domatesler sayılmaz. Aynı domates birden çok fotoğrafta tekrar sayılmış olabilir. Boyutlar yaklaşıktır; referans ölçü yoksa mm değil, göreli sınıftır. Fotoğraf açısı ve perspektif ölçümü etkiler. K: küçük, O: orta, B: büyük; mor kutu: çürük şüphesi; pembe kutu: leke şüphesi. Şüpheler kesin teşhis değildir.', { p: 8.5 }); }
     bolum('Fotoğraflar', 110);
     const c = document.createElement('canvas'), gw = 87, gh = 82;
     for (let i = 0; i < fotolar.length; i += 2) {
       const cift = fotolar.slice(i, i + 2);
-      const alt = cift.map(q => { const o = fotoOzet(q, esik); return [`${i + 1 + cift.indexOf(q)}. ${FOTO_TUR[q.tur]}`, [o && `Görünen ${o.toplam} domates. ` + OLGUNLUK.filter(([z]) => o.olgunluk[z]).map(([z, a]) => `${a} ${o.olgunluk[z]}`).join(', ') + '. ' + KALIBRE.filter(([z]) => o.kalibre[z]).map(([z, a]) => `${a} ${o.kalibre[z]}`).join(', ') + (o.ortMm ? `. Ortalama yaklaşık ${sayi(o.ortMm)} mm` : '') + (o.curuk ? `. Çürük şüphesi ${o.curuk}` : '') + (o.duzeltilen ? `. Elle düzeltilen ${o.duzeltilen}` : '') + (q.arkada != null ? `. Görünmeyen (uzman) ${q.arkada}` : ''), q.isaretler?.length && 'Uzman işareti: ' + q.isaretler.map(m => m.tur).join(', '), q.not].filter(Boolean).join('\n')]; });
+      const alt = cift.map(q => { const o = fotoOzet(q, esik); return [`${i + 1 + cift.indexOf(q)}. ${FOTO_TUR[q.tur]}`, [o && `Görünen ${o.toplam} domates. ` + OLGUNLUK.filter(([z]) => o.olgunluk[z]).map(([z, a]) => `${a} ${o.olgunluk[z]}`).join(', ') + '. ' + KALIBRE.filter(([z]) => o.kalibre[z]).map(([z, a]) => `${a} ${o.kalibre[z]}`).join(', ') + (o.ortMm ? `. Ortalama yaklaşık ${sayi(o.ortMm)} mm` : '') + (o.curuk ? `. Çürük şüphesi ${o.curuk}` : '') + (o.lekeli ? `. Leke şüphesi ${o.lekeli}` : '') + (o.duzeltilen ? `. Elle düzeltilen ${o.duzeltilen}` : '') + (q.arkada != null ? `. Görünmeyen (uzman) ${q.arkada}` : ''), q.yaprak && `Yaprak analizi (deneme): ${YAPRAK_SONUC[yaprakOzet(q.yaprak).sonuc]}`, q.isaretler?.length && 'Uzman işareti: ' + q.isaretler.map(m => m.tur).join(', '), q.not].filter(Boolean).join('\n')]; });
       const ah = Math.max(...alt.map(a => 6 + (a[1] ? boy(a[1], 8.5, gw) : 0)));
       yer(gh + ah + 6);
       for (const [j, q] of cift.entries()) {

@@ -1,10 +1,11 @@
 import { h, canli, canliSifirla, canliYenile, kart, bilgi, alan, secim, notAlani, ornekler, tost, pencere, onay, dosyaVer } from './ui.js';
 import * as db from './db.js';
-import { KONTROL, SIDDET, FOTO_TUR, ANALIZLI, OLGUNLUK, KALIBRE, BELIRTI, TESHIS, TEMSIL, yeniKayit, kimlik, fotoOzet, topluOzet, fotoTonaj, dagilim } from './kayit.js';
+import { KONTROL, SIDDET, FOTO_TUR, ANALIZLI, OLGUNLUK, KALIBRE, BELIRTI, TESHIS, TEMSIL, YAPRAK_SONUC, yeniKayit, kimlik, fotoOzet, topluOzet, fotoTonaj, dagilim } from './kayit.js';
 import { sayi, para, tarihYaz, girdi, yuzdele, sayiOku } from './sayi.js';
 import * as H from './hesap.js';
 import { fotoKucult, imgYukle, modelDurumu, modelIndir, fotoAnaliz, fotoCiz, RENK } from './foto.js';
 import { refMmPx } from './analiz.js';
+import { yaprakOzet } from './leke.js';
 import { yedekPaketle, yedekAc } from './yedek.js';
 import { kodum, lisansDurumu, lisansEtkinlestir } from './lisans.js';
 import { SURUM, BUYUK } from './surum.js';
@@ -63,11 +64,11 @@ const cekici = (et, tur, kamera, c = '') => h('label', { class: 'dosya ' + c }, 
       let son;
       for (const d of D) { son = { id: kimlik(), kayitId: K.id, tur, tarih: Date.now(), not: '', isaretler: [], bitkiSay: tur === 'bitki' ? 1 : null, arkada: null, ...(await fotoKucult(d)) }; await db.fotoYaz(son); F.push(son); }
       tost(D.length > 1 ? `${D.length} fotoğraf kaydedildi` : 'Fotoğraf kaydedildi');
-      if (D.length === 1 && ANALIZLI.includes(tur)) git(`#/foto/${son.id}`); else ciz();
+      if (D.length === 1 && (ANALIZLI.includes(tur) || tur === 'yaprak')) git(`#/foto/${son.id}`); else ciz();
     } catch (x) { mesaj(x); }
   },
 }));
-const fotoIzgara = L => L.length ? h('div', { class: 'fotolar' }, L.map(f => h('button', { type: 'button', 'aria-label': `${FOTO_TUR[f.tur]} fotoğrafını aç`, onclick: () => git(`#/foto/${f.id}`) }, h('img', { src: fotoUrl(f), alt: '' }), h('span', {}, FOTO_TUR[f.tur] + (f.analiz ? ` · ${f.analiz.kutular.length} domates` : ANALIZLI.includes(f.tur) ? ' · analiz yok' : ''))))) : null;
+const fotoIzgara = L => L.length ? h('div', { class: 'fotolar' }, L.map(f => h('button', { type: 'button', 'aria-label': `${FOTO_TUR[f.tur]} fotoğrafını aç`, onclick: () => git(`#/foto/${f.id}`) }, h('img', { src: fotoUrl(f), alt: '' }), h('span', {}, FOTO_TUR[f.tur] + (f.yaprak ? ` · ${{ leke: 'leke var', renk: 'renk sorunu', supheli: 'şüpheli', saglikli: 'sorun yok', yok: 'yaprak yok' }[yaprakOzet(f.yaprak).sonuc]}` : f.analiz ? ` · ${f.analiz.kutular.length} domates` : ANALIZLI.includes(f.tur) ? ' · analiz yok' : ''))))) : null;
 
 /* ---------- Ekspertiz adımları ---------- */
 function kontrolAdimi(a) {
@@ -106,13 +107,13 @@ const modelKarti = () => {
 };
 function fotoAdimi() {
   return [modelKarti(), kart('Fotoğraf çek', h('div', { class: 'cekim' }, cekici('📷 Domates', 'meyve', true), cekici('📷 Sera genel', 'sera', true), cekici('📷 Tek bitki', 'bitki', true), cekici('📷 Yaprak', 'yaprak', true), cekici('📷 Gövde', 'govde', true)), h('details', {}, h('summary', {}, 'Galeriden ekle'), h('div', { class: 'cekim' }, ['meyve', 'sera', 'bitki', 'yaprak', 'govde'].map(t => cekici(FOTO_TUR[t], t, false, 'ikincil')))),
-    h('small', {}, 'Domates, sera ve tek bitki fotoğrafları analiz edilir; “tek bitki” fotoğrafları tonaj hesabında kullanılır. Yaprak ve gövde için otomatik model yoktur; fotoğrafları kayıtta saklanır.')),
+    h('small', {}, 'Domates, sera ve tek bitki fotoğrafları analiz edilir; “tek bitki” fotoğrafları tonaj hesabında kullanılır. Yaprak fotoğraflarında leke ve renk sorunu aranır. Gövde fotoğrafları yalnızca saklanır.')),
     kart(`Fotoğraflar (${F.length})`, F.length ? fotoIzgara(F) : h('p', {}, 'Henüz fotoğraf yok.')), analizKarti()];
 }
 function analizKarti() {
   const t = topluOzet(F, ayarlar.esik);
   if (!t) return null;
-  return kart('Fotoğraf analizi toplamı', satir('Analiz edilen fotoğraf', sayi(t.foto)), satir('Görünen domates', sayi(t.toplam)), satir('Çürük şüphesi', sayi(t.curuk)),
+  return kart('Fotoğraf analizi toplamı', satir('Analiz edilen fotoğraf', sayi(t.foto)), satir('Görünen domates', sayi(t.toplam)), satir('Çürük şüphesi', sayi(t.curuk)), satir('Leke şüphesi', t.lekeBakilan ? sayi(t.lekeli) : 'Bakılmadı'),
     h('br'), bilgi('Aynı domates birden çok fotoğrafta görünüyorsa tekrar sayılır; bu toplam seradaki domates sayısı değildir, yalnızca oranlar için kullanılır.', 'uyari'));
 }
 function dagilimKarti(a, baslik, L) {
@@ -296,22 +297,23 @@ async function fotoEkrani(id) {
     } catch (x) { mesaj(x); }
   });
   async function kutuDuzenle(j) {
-    const d = f.analiz.kutular[j], b = fotoOzet(f, ayarlar.esik).kutular[j], t = { boyutElle: d.boyutElle ?? b.boyut };
+    const d = f.analiz.kutular[j], b = fotoOzet(f, ayarlar.esik).kutular[j], t = { boyutElle: d.boyutElle ?? b.boyut, leke: d.lekeElle ?? !!d.leke?.length };
     secili = j; await tazele();
     const isle = () => { d.elle = true; };
-    const s = await pencere(`Domates ${j + 1}`, h('div', {}, h('p', {}, [d.guven != null ? `Model güveni %${Math.round(d.guven * 100)}` : 'Elle eklendi', b.mm && `yaklaşık ${Math.round(b.mm)} mm`, b.kenar && 'kenarda kesik, ölçülmedi'].filter(Boolean).join(' · ')), h('h3', {}, 'Olgunluk'), secim(d, 'olgunluk', OLGUNLUK, isle, { ad: 'Olgunluk' }), h('h3', {}, 'Boyut'), secim(t, 'boyutElle', KALIBRE, v => { d.boyutElle = v; }, { ad: 'Boyut' }), h('h3', {}, 'Çürük şüphesi'), secim(d, 'curuk', [[false, 'Yok'], [true, 'Var']], isle, { ad: 'Çürük şüphesi' })), [['Domates değil, sil', 'sil', 'tehlike'], ['Tamam', 'ok']]);
+    const s = await pencere(`Domates ${j + 1}`, h('div', {}, h('p', {}, [d.guven != null ? `Model güveni %${Math.round(d.guven * 100)}` : 'Elle eklendi', b.mm && `yaklaşık ${Math.round(b.mm)} mm`, b.kenar && 'kenarda kesik, ölçülmedi'].filter(Boolean).join(' · ')), h('h3', {}, 'Olgunluk'), secim(d, 'olgunluk', OLGUNLUK, isle, { ad: 'Olgunluk' }), h('h3', {}, 'Boyut'), secim(t, 'boyutElle', KALIBRE, v => { d.boyutElle = v; }, { ad: 'Boyut' }), h('h3', {}, 'Çürük şüphesi'), secim(d, 'curuk', [[false, 'Yok'], [true, 'Var']], isle, { ad: 'Çürük şüphesi' }), h('h3', {}, 'Leke şüphesi'), secim(t, 'leke', [[false, 'Yok'], [true, 'Var']], v => { d.lekeElle = v; if (!v) d.leke = []; isle(); }, { ad: 'Leke şüphesi' })), [['Domates değil, sil', 'sil', 'tehlike'], ['Tamam', 'ok']]);
     if (s === 'sil') f.analiz.kutular.splice(j, 1), f.analiz.silinen = (f.analiz.silinen || 0) + 1;
     secili = null; await yaz();
   }
   async function analiz(mod) {
-    if (f.analiz && !(await onay('Yeniden analiz edilsin mi?', 'Elle yaptığınız düzeltmeler silinir.', 'Yeniden analiz et', ''))) return;
+    if (mod !== 'yaprak' && f.analiz && !(await onay('Yeniden analiz edilsin mi?', 'Elle yaptığınız düzeltmeler silinir.', 'Yeniden analiz et', ''))) return;
     const cb = h('i', { style: 'width:0' }), y = h('p', {}, 'Hazırlanıyor…'), ilk = sonuc.firstChild;
     sonuc.replaceChildren(kart('Analiz ediliyor', h('div', { class: 'cubuk' }, cb), y));
     try {
       if (!(await modelDurumu()).hazir) { await modelIndir(p => { cb.style.width = p * 100 + '%'; y.textContent = `Model indiriliyor… %${Math.floor(p * 100)}`; }); modelHazir = true; }
-      y.textContent = 'Domatesler aranıyor…'; cb.style.width = '5%';
+      y.textContent = mod === 'yaprak' ? 'Yaprak inceleniyor…' : 'Domatesler aranıyor…'; cb.style.width = '5%';
       const r = await fotoAnaliz(f, mod, p => (cb.style.width = p * 100 + '%'));
-      f.analiz = { kutular: r.sonuc, mod, ms: r.ms, tarih: Date.now(), model: BUYUK.model };
+      if (mod === 'yaprak') f.yaprak = { ...r.sonuc, ms: r.ms, tarih: Date.now(), model: BUYUK.model };
+      else f.analiz = { kutular: r.sonuc, mod, ms: r.ms, tarih: Date.now(), model: BUYUK.model };
       await db.fotoYaz(f);
     } catch (e) { mesaj(new Error(navigator.onLine ? 'Analiz yapılamadı: ' + e.message : 'Analiz yapılamadı. Model indirilmemişse bir kez internet gerekir. ' + e.message)); }
     await tazele();
@@ -323,6 +325,7 @@ async function fotoEkrani(id) {
   };
   function sonucCiz() {
     const o = fotoOzet(f, ayarlar.esik), R = [];
+    if (f.tur === 'yaprak') R.push(yaprakSonuc());
     if (analizli && !o) R.push(kart('Analiz', dugme('Domatesleri analiz et', () => analiz('hizli')), dugme('Detaylı analiz (uzak / küçük domatesler, daha yavaş)', () => analiz('detay'), 'ikincil')));
     if (o) R.push(kart('Analiz sonucu', h('div', { class: 'buyuk' }, 'Görünen domates', h('b', {}, sayi(o.toplam)), o.toplam ? 'Yalnızca fotoğrafta görünenler. Yaprak arkasındaki veya üst üste binenler sayılmaz.' : 'Domates bulunamadı. Daha yakından, aydınlık ortamda tekrar çekin.'),
       o.toplam > 0 && [h('h3', {}, 'Olgunluk'), dagilimCiz(OLGUNLUK, yuzdele(o.olgunluk)), h('small', {}, OLGUNLUK.map(([k, t]) => `${t}: ${o.olgunluk[k]}`).join(' · ')),
@@ -330,7 +333,7 @@ async function fotoEkrani(id) {
         h('h3', {}, 'Boyut'), yuzdele(o.kalibre) ? dagilimCiz(KALIBRE, yuzdele(o.kalibre)) : bilgi('Boyut sınıflaması için en az 3 tam görünen domates veya referans ölçü gerekir.'), h('small', {}, KALIBRE.map(([k, t]) => `${t}: ${o.kalibre[k]}`).join(' · ') + (o.olculmeyen ? ` · Ölçülmeyen: ${o.olculmeyen}` : '')),
         o.ortMm ? satir('Ortalama çap (yaklaşık)', `${sayi(o.ortMm)} mm`) : o.ortKareYuzde && satir('Ortalama büyüklük', `fotoğraf uzun kenarının %${sayi(o.ortKareYuzde, 1)}’i`),
         bilgi(o.ortMm ? 'Yaklaşık ölçüm: kamera açısı, perspektif ve referansın domatese uzaklığı sonucu değiştirir. Referanstan yakın veya uzak domatesler hatalı ölçülür.' : 'Referans ölçü yok: boyutlar mm değil, bu fotoğraftaki domateslere göre göreli tahmindir. Kameraya yakın olan daha büyük görünür.', 'uyari'),
-        satir('Çürük şüphesi (mor kutu)', sayi(o.curuk)), o.duzeltilen > 0 && satir('Elle düzeltilen', sayi(o.duzeltilen))],
+        satir('Çürük şüphesi (mor kutu)', sayi(o.curuk)), satir('Leke şüphesi (pembe kutu)', o.lekeBakilan ? `${sayi(o.lekeli)} domates` : 'Bakılmadı'), o.lekeBakilan < o.toplam && h('small', {}, `${sayi(o.toplam - o.lekeBakilan)} domates leke araması için çok küçük veya eski sürümde analiz edilmiş.`), o.lekeli > 0 && [bilgi('Leke şüphesi, çevresinden koyu ve soluk bölgelerdir. Kuru çanak, sap veya kir de işaretlenmiş olabilir; gözle kontrol edin.', 'uyari'), dugme('Meyve kontrolüne “Çökük lekeler” ekle', () => kontroleEkle('meyve', 'Çökük lekeler'), 'ikincil')], o.duzeltilen > 0 && satir('Elle düzeltilen', sayi(o.duzeltilen))],
       h('details', {}, h('summary', {}, 'Model hakkında'), h('p', {}, `YOLO26s domates tespiti + olgunluk sınıflandırıcı, telefonda çalıştı (${sayi(f.analiz.ms / 1000, 1)} sn, ${f.analiz.mod === 'detay' ? 'detaylı' : 'hızlı'} mod). Yaklaşık 100 domatesten 15’ini kaçırabilir, 10 kutudan 1’i yanlış olabilir. Prototiptir; sonucu gözle kontrol edin.`)),
       dugme('Yeniden analiz: hızlı', () => analiz('hizli'), 'ikincil'), dugme('Yeniden analiz: detaylı', () => analiz('detay'), 'ikincil')));
     if (o && f.tur !== 'meyve') R.unshift(kart('Tonaj hesabı için', alan('Bu fotoğrafta kaç bitki var?', f, 'bitkiSay', { tur: 'tam', birim: 'bitki', degis: () => fotoDegisti(f), ipucu: f.tur === 'sera' ? 'Bitkileri sayabiliyorsanız yazın. Boş bırakırsanız bu fotoğraf tonaja girmez.' : 'Arkadaki veya yandaki bitkilerin domatesleri de kutulandıysa o kutuları silin.' }),
@@ -339,12 +342,21 @@ async function fotoEkrani(id) {
       o && dugme('+ Kaçırılan domatesi ekle', () => kipSec({ tur: 'ekle' }, 'Eklenecek domatesin ortasına dokunun.'), 'ikincil'),
       analizli && dugme(f.ref?.b ? `Referans: ${girdi(f.ref.mm)} mm – değiştir` : 'Referans ölçü gir (cetvel / kart)', refSec, 'ikincil'), f.ref && dugme('Referansı kaldır', async () => { f.ref = null; kipSec(null); await yaz(); }, 'ikincil'),
       h('h3', {}, 'Belirti işaretle'), h('div', { class: 'secim' }, BELIRTI.map(b => h('button', { type: 'button', class: 'sec', onclick: () => kipSec({ tur: 'isaret', ad: b }, `${b} görünen noktaya dokunun.`) }, b))),
-      h('small', {}, 'Çatlak ve leke otomatik bulunmaz; bu iş için eğitilmiş model henüz yok. Yalnızca çürük şüphesi otomatik işaretlenir. İşaretler hastalık teşhisi değildir.')),
+      h('small', {}, 'Çatlak otomatik bulunmaz; elle işaretleyin. İşaretler hastalık teşhisi değildir.')),
       kart('Not', notAlani('Fotoğraf açıklaması', f, 'not', () => fotoDegisti(f))),
       dugme('Fotoğrafı sil', async () => { if (await onay('Fotoğraf silinsin mi?', 'Analiz sonucu da silinir.', 'Sil')) { clearTimeout(fotoZaman); fotoBekleyen = null; await db.fotoSil(id); git(geri); } }, 'tehlike'));
     return R;
   }
-  const geri = f.tur === 'bitki' ? (K.id === 'hizli' ? '#/arac/tonaj' : `#/kayit/${K.id}/tonaj`) : K.id === 'hizli' ? '#/arac/foto' : `#/kayit/${K.id}/${f.tur === 'ic' ? 'ic' : analizli ? 'foto' : f.tur}`;
+  function kontroleEkle(a, m) { const q = K.kontrol[a]; q.durum = 'var'; q.belirti[m] ||= 'hafif'; degisti(); tost(`${KONTROL[a].ad} kontrolüne eklendi: ${m}`); }
+  function yaprakSonuc() {
+    if (!f.yaprak) return kart('Yaprak analizi', h('p', {}, 'Tek yaprağı veya küçük bir yaprak grubunu yakından, net ve aydınlıkta çekin.'), dugme('Yaprağı analiz et', () => analiz('yaprak')));
+    const a = f.yaprak, o = yaprakOzet(a);
+    return kart('Yaprak analizi', h('div', { class: 'buyuk ' + (['leke', 'renk'].includes(o.sonuc) ? 'eksi' : '') }, 'Sonuç', h('b', {}, YAPRAK_SONUC[o.sonuc]), o.n ? o.sonuc === 'supheli' ? 'İşaretli bölgeyi yakından yeniden çekin.' : `${o.n} bölgenin ${o.leke} tanesinde leke, ${o.renk} tanesinde renk sorunu şüphesi` : 'Daha yakından, yaprak kareyi dolduracak şekilde çekin.'),
+      o.leke + o.renk > 0 && o.saglikli > 0 && h('small', {}, 'Fotoğraftaki etiketler şüpheli bölgelerin ortasını gösterir, tek tek lekeleri değil.'), h('br'),
+      o.leke > 0 && dugme('Yaprak kontrolüne “Lekelenme” ekle', () => kontroleEkle('yaprak', 'Lekelenme'), 'ikincil'), o.renk > 0 && dugme('Yaprak kontrolüne “Sararma” ekle', () => kontroleEkle('yaprak', 'Sararma'), 'ikincil'),
+      dugme('Yeniden analiz et', () => analiz('yaprak'), 'ikincil'), h('br'), h('br'), bilgi('Deneme aşamasındadır. Uzaktan çekilen, sap ve domates dolu karelerde sık yanılır; yaprağı yakından çekin. ' + TESHIS, 'uyari'));
+  }
+  const geri = f.tur === 'yaprak' && K.id !== 'hizli' ? `#/kayit/${K.id}/yaprak` : f.tur === 'bitki' ? (K.id === 'hizli' ? '#/arac/tonaj' : `#/kayit/${K.id}/tonaj`) : K.id === 'hizli' ? '#/arac/foto' : `#/kayit/${K.id}/${f.tur === 'ic' ? 'ic' : analizli ? 'foto' : f.tur}`;
   await tazele();
   return [ust(FOTO_TUR[f.tur] + ' fotoğrafı', K.uretici, geri, h('button', { 'aria-label': 'Yakınlaştır', onclick: () => kap.classList.toggle('yakin') }, ikon('buyut'))), h('main', {}, yon, kap, sonuc)];
 }

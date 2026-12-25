@@ -1,4 +1,4 @@
-# Domates Ekspertiz (demo 0.2.0)
+# Domates Ekspertiz (demo 0.3.0)
 
 Serada domates alım ekspertizi için Türkçe, çevrimdışı çalışan telefon uygulaması (PWA). Sunucu gerekmez; bütün veriler telefonda kalır.
 
@@ -66,5 +66,6 @@ Model doğruluğu ve eksikleri: [MODEL-KARTI.md](MODEL-KARTI.md)
 ## 7. Üçüncü taraf lisansları — ticari kullanımdan önce okuyun
 
 - Analiz modeli **AGPL-3.0**. Uygulamayı verdiğiniz kişiye kaynak kodunu da sunmanız gerekir; bu proje bu yüzden AGPL-3.0 işaretlidir. Kapalı kaynak satış için Ultralytics ticari lisansı veya başka bir model gerekir.
+- Yaprak modeli PlantDoc (CC BY 4.0) ve PlantVillage (CC BY-SA 3.0) fotoğraflarıyla eğitildi; kaynak gösterin.
 - Modelin eğitim verisinde, asıl lisansı **ticari kullanıma kapalı** (CC BY-NC-SA) LaboroTomato fotoğrafları bulduk; model yazarı veriyi CC BY 4.0 olarak yayımlamış. Ticari kullanımdan önce hukuki görüş alın veya kendi fotoğraflarınızla eğitilmiş modele geçin.
 - ONNX Runtime Web (MIT), jsPDF (MIT), Fira Sans (OFL).

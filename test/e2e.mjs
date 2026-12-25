@@ -1,7 +1,7 @@
 // Uçtan uca test: telefon öykünmesi, gerçek model, gerçek Service Worker. Çevrimdışı bölümde sunucu gerçekten kapatılır.
 import { createRequire } from 'node:module'; import { spawn, execFileSync } from 'node:child_process'; import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import a from 'node:assert/strict';
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire(execFileSync('npm', ['root', '-g']).toString().trim() + '/')('playwright'); }
-const yol = p => fileURLToPath(new URL(p, import.meta.url)), C = yol('cikti/'), PORT = 8099, ALT = process.env.ALT_YOL || '/', FOTO = yol('veri/domates.jpg'), FOTO2 = process.env.SERA_FOTO || FOTO; mkdirSync(C, { recursive: true });
+const yol = p => fileURLToPath(new URL(p, import.meta.url)), C = yol('cikti/'), PORT = 8099, ALT = process.env.ALT_YOL || '/', FOTO = yol('veri/domates.jpg'), YAPRAK = yol('veri/yaprak.jpg'), FOTO2 = process.env.SERA_FOTO || FOTO; mkdirSync(C, { recursive: true });
 execFileSync('node', [yol('../araclar/surum.mjs')]);
 const sunucu = spawn('node', [yol('../araclar/sunucu.mjs')], { env: { ...process.env, PORT } }); await new Promise(r => sunucu.stdout.once('data', r));
 const t0 = Date.now(), ok = m => console.log(`✓ ${((Date.now() - t0) / 1000).toFixed(0)}s ${m}`);
@@ -25,7 +25,8 @@ try {
 
   await bas('Yeni Ekspertiz'); await yaz('Üretici adı', 'Şükrü Çağlayan'); await yaz('Telefon numarası', '0555 000 00 00'); await yaz('Sera konumu', 'Kınık, Kaş'); await bas('Bulunduğum konumu ekle'); await p.getByText('GPS: 36.2').waitFor();
   await yaz('Sera büyüklüğü', '4,5'); await yaz('Toplam bitki', '10.000'); await yaz('İncelenen bitki', '30'); await yaz('Uzman adı', 'Deneme Uzmanı'); await ss('03-bilgi');
-  await adim('Yaprak'); await p.getByRole('checkbox', { name: 'Sararma' }).click(); await p.getByRole('button', { name: 'Orta' }).click(); await yaz('Açıklama', 'Alt yapraklarda, güney sırada.'); await cek('Fotoğraf çek', FOTO); await p.locator('.fotolar button').waitFor(); await ss('04-yaprak');
+  await adim('Yaprak'); await p.getByRole('checkbox', { name: 'Sararma' }).click(); await p.getByRole('button', { name: 'Orta' }).click(); await yaz('Açıklama', 'Alt yapraklarda, güney sırada.'); await cek('Fotoğraf çek', YAPRAK); await bas('Yaprağı analiz et'); await p.getByText('Leke belirtisi var').waitFor({ timeout: 60000 }); await ss('04a-yaprak-analiz'); await bas('Yaprak kontrolüne “Lekelenme” ekle'); await p.getByText('kontrolüne eklendi').waitFor(); await bas('Geri');
+  a.equal(await p.getByRole('checkbox', { name: 'Lekelenme' }).getAttribute('aria-checked') ?? String(await p.getByRole('checkbox', { name: 'Lekelenme' }).isChecked()), 'true'); await p.locator('.fotolar button', { hasText: 'leke var' }).waitFor(); await ss('04-yaprak'); ok('yaprak fotoğrafı: leke bulundu, kontrol listesine eklendi');
   await adim('Gövde'); await bas('Sorun görülmedi'); await adim('Meyve'); await p.getByRole('checkbox', { name: 'Güneş yanığı' }).click();
   await adim('Fotoğraf analizi'); await cek('Sera genel', FOTO2); await p.getByRole('button', { name: 'Domatesleri analiz et' }).click(); await p.getByText('Analiz sonucu').waitFor({ timeout: 90000 }); await ss('05-analiz'); ok('fotoğraf analizi: ' + (await p.locator('.buyuk b').first().innerText()) + ' domates');
   // Referans: iki nokta, 85,6 mm

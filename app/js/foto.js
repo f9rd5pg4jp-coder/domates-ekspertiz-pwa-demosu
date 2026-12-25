@@ -91,6 +91,15 @@ export async function fotoCiz(c, f, { esik, enUzun = 2048, secili, img } = {}) {
     const b = { kucuk: 'K', orta: 'O', buyuk: 'B' }[d.boyut] || '';
     etiket(`${i + 1}${b && ' ' + b}${d.mm ? ' ' + Math.round(d.mm) + 'mm' : ''}`, X, Y - 22 * u, r);
   }
+  for (const d of f.analiz?.kutular || []) for (const l of d.lekeElle === false ? [] : d.leke || []) {
+    const X = l.x1 * o - 3 * u, Y = l.y1 * o - 3 * u, W = (l.x2 - l.x1) * o + 6 * u, H = (l.y2 - l.y1) * o + 6 * u;
+    for (const [r, w] of [['#fff', 4.5], ['#c026d3', 2.5]]) { x.strokeStyle = r; x.lineWidth = w * u; x.strokeRect(X, Y, W, H); }
+  }
+  const Y = f.yaprak?.bolgeler || []; // her bölge şüpheliyse etiket bilgi taşımaz, çizilmez
+  if (Y.some(b => b.sinif === 'saglikli')) for (const b of Y) if (b.sinif !== 'saglikli') {
+    const r = b.sinif === 'leke' ? '#c2410c' : '#a16207', X = ((b.x1 + b.x2) / 2) * o, Y = ((b.y1 + b.y2) / 2) * o;
+    etiket(b.sinif === 'leke' ? 'Leke' : 'Renk', X - 14 * u, Y, r); // bölgenin ortası; yaprağı kapatmasın diye çerçeve çizilmez
+  }
   for (const m of f.isaretler || []) {
     const X = m.x * o, Y = m.y * o;
     for (const [r, w] of [['#fff', 7], ['#111', 3.5]]) { x.strokeStyle = r; x.lineWidth = w * u; x.beginPath(); x.arc(X, Y, 22 * u, 0, 7); x.stroke(); }
