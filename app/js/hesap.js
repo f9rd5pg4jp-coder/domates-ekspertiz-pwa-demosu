@@ -1,4 +1,5 @@
 // Tonaj ve fiyat hesapları — saf fonksiyonlar, test/hesap.test.mjs ile sınanır.
+import { dagilim } from './kayit.js';
 export const ortalama = a => {
   const g = (a || []).filter(x => typeof x === 'number' && Number.isFinite(x));
   return g.length ? g.reduce((x, y) => x + y, 0) / g.length : null;
@@ -6,24 +7,33 @@ export const ortalama = a => {
 const dolu = (...x) => x.every(v => typeof v === 'number' && Number.isFinite(v) && v >= 0);
 const oran = v => v >= 0 && v <= 100;
 
-export const meyveOrt = k => ortalama(k.tonaj.meyveOrnek) ?? k.tonaj.meyveOrt;
-export const agirlikOrt = k => ortalama(k.tonaj.agirlikOrnek) ?? k.tonaj.agirlikOrt;
+/**
+ * Hesaba giren dört değer ve kaynağı ('foto' | 'uzman'). Fotoğraf kipinde uzmanın yazdığı değer önceliklidir.
+ * kaynak alanı olmayan eski kayıtlar elle giriş sayılır.
+ */
+export function degerler(k) {
+  const t = k.tonaj, F = t.kaynak === 'foto' ? t.foto : null, d = (el, foto) => (el != null ? { v: el, k: 'uzman' } : foto != null ? { v: foto, k: 'foto' } : { v: null, k: null });
+  if (t.kaynak !== 'foto') return { meyve: d(ortalama(t.meyveOrnek) ?? t.meyveOrt), agirlik: d(ortalama(t.agirlikOrnek) ?? t.agirlikOrt), uygun: d(t.uygunOran), fire: d(t.fire) };
+  const o = dagilim(k, 'olgunluk', F);
+  return { meyve: d(t.meyveDuz, F?.meyve), agirlik: d(t.agirlikDuz, F?.agirlik), uygun: d(t.uygunOran, o && t.uygunSinif.reduce((a, s) => a + o.yuzde[s], 0)), fire: d(t.fire, F?.toplam ? Math.round((F.curuk / F.toplam) * 1000) / 10 : null) };
+}
 
 export function tonajEksik(k) {
-  const e = [];
+  const e = [], d = degerler(k), f = k.tonaj.kaynak === 'foto';
   if (!(k.toplamBitki > 0)) e.push('Toplam bitki sayısı');
-  if (!(meyveOrt(k) > 0)) e.push('Bitki başına meyve sayısı');
-  if (!(agirlikOrt(k) > 0)) e.push('Ortalama meyve ağırlığı');
-  if (k.tonaj.uygunOran == null || !oran(k.tonaj.uygunOran)) e.push('Hasada uygun oran (0–100)');
-  if (k.tonaj.fire == null || !oran(k.tonaj.fire)) e.push('Fire oranı (0–100)');
+  if (!(d.meyve.v > 0)) e.push('Bitki başına meyve sayısı' + (f ? ' (tek bitki fotoğrafı çekin veya yazın)' : ''));
+  if (!(d.agirlik.v > 0)) e.push('Ortalama meyve ağırlığı' + (f ? ' (referans ölçülü fotoğraf çekin veya yazın)' : ''));
+  if (d.uygun.v == null || !oran(d.uygun.v)) e.push('Hasada uygun oran (0–100)');
+  if (d.fire.v == null || !oran(d.fire.v)) e.push('Fire oranı (0–100)');
   return e;
 }
 export function tonajHesapla(k) {
   if (tonajEksik(k).length) return null;
-  const meyveAdet = k.toplamBitki * meyveOrt(k);
-  const toplamKg = (meyveAdet * agirlikOrt(k)) / 1000;
-  const uygunKg = (toplamKg * k.tonaj.uygunOran) / 100;
-  const fireKg = (uygunKg * k.tonaj.fire) / 100;
+  const d = degerler(k);
+  const meyveAdet = k.toplamBitki * d.meyve.v;
+  const toplamKg = (meyveAdet * d.agirlik.v) / 1000;
+  const uygunKg = (toplamKg * d.uygun.v) / 100;
+  const fireKg = (uygunKg * d.fire.v) / 100;
   const satilabilirKg = uygunKg - fireKg;
   return { meyveAdet, toplamKg, uygunKg, fireKg, satilabilirKg, tonaj: toplamKg / 1000, satilabilirTon: satilabilirKg / 1000 };
 }
@@ -58,7 +68,7 @@ export function senaryo(f, fireOran, uygunKg, fiyat = f.teklif) {
 export function fiyatHesapla(k) {
   if (fiyatEksik(k).length) return null;
   const t = tonajHesapla(k), f = k.fiyat;
-  const c = o => senaryo(f, k.tonaj.fire, t.uygunKg * o);
+  const c = o => senaryo(f, degerler(k).fire.v, t.uygunKg * o);
   return { dusuk: c(1 - (f.dusuk ?? 20) / 100), normal: c(1), yuksek: c(1 + (f.yuksek ?? 20) / 100) };
 }
 export function gercekSapma(k) {

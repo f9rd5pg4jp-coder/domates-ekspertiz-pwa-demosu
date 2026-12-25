@@ -1,4 +1,4 @@
-# Domates Ekspertiz (demo 0.1.0)
+# Domates Ekspertiz (demo 0.2.0)
 
 Serada domates alım ekspertizi için Türkçe, çevrimdışı çalışan telefon uygulaması (PWA). Sunucu gerekmez; bütün veriler telefonda kalır.
 
@@ -48,6 +48,8 @@ Bilgisayarda denemek için (Node 18+): `npm start` → http://localhost:8080
 ## 5. Hesap yöntemi
 
 - Toplam kg = bitki × bitki başına meyve × meyve ağırlığı. Uygun kg = toplam × hasada uygun oran. Satılabilir = uygun − fire.
+- Tonaj girdileri iki yoldan gelir: **Elle gir** veya **Fotoğraftan**. Fotoğraftan kipinde uygulama tek bitki fotoğraflarındaki domatesleri sayar, uzman arkada görünmeyenleri yazar; yazılmayan bitkilere aynı oran uygulanır. Toplam bitki sayısını her zaman uzman girer (veya sıra × sıradaki bitki).
+- Fotoğraftan ağırlık yalnızca referans ölçü varsa hesaplanır: 0,97 g/cm³ × elipsoit hacmi. Gerçek tartımla doğrulanmamıştır. Hasada uygun oran olgunluktan, fire yalnızca görünen çürük şüphesinden gelir; uzman hepsini değiştirebilir.
 - Alım = ödenen kg × **tek fiyat**. Varsayılan ödenen kg, tartılan (fire dahil) kilodur; "Fire düşülmüş" seçilebilir.
 - Net kâr = satılabilir kg × satış fiyatı − alım − giderler.
 - Azami fiyat = (gelir − giderler − hedef kâr) ÷ ödenen kg. Hedef % ise maliyet üzerindendir.

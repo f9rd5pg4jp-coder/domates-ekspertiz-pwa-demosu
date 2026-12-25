@@ -58,9 +58,12 @@ export async function pdfOlustur(k, fotolar, { esik }) {
   satir('Brix', k.brix.durum === 'yok' ? 'Ölçüm yapılmadı' : bx != null ? `Ortalama °${sayi(bx, 1)}  (${k.brix.ornek.length} örnek: ${k.brix.ornek.map(girdi).join(' – ')})` : 'Girilmedi');
 
   bolum('Tahmini miktar');
+  const dg = H.degerler(k), fk = k.tonaj.kaynak === 'foto', ft = k.tonaj.foto, kay = x => (x.k === 'foto' ? 'fotoğraftan tahmin' : 'uzman girişi');
   if (t) {
-    satir('Bitki başına ortalama meyve', `${sayi(H.meyveOrt(k), 1)} adet` + (k.tonaj.meyveOrnek.length ? ` (${k.tonaj.meyveOrnek.length} örnek)` : '')); satir('Ortalama meyve ağırlığı', `${sayi(H.agirlikOrt(k), 1)} g` + (k.tonaj.agirlikOrnek.length ? ` (${k.tonaj.agirlikOrnek.length} örnek)` : ''));
-    satir('Tahmini toplam meyve', `${sayi(t.meyveAdet)} adet`); satir('Tahmini toplam ürün', `${sayi(t.toplamKg)} kg  (${sayi(t.tonaj, 2)} ton)`); satir(`Hasada uygun (%${girdi(k.tonaj.uygunOran)})`, `${sayi(t.uygunKg)} kg`); satir(`Fire (%${girdi(k.tonaj.fire)})`, `${sayi(t.fireKg)} kg`); satir('Satılabilir', `${sayi(t.satilabilirKg)} kg`, { b: true });
+    satir('Hesap yöntemi', fk ? 'Fotoğraftan (uzman düzeltmesiyle)' : 'Elle giriş');
+    satir('Bitki başına ortalama meyve', `${sayi(dg.meyve.v, 1)} adet` + (fk ? ` (${kay(dg.meyve)}${dg.meyve.k === 'foto' ? `: ${sayi(ft.bitki)} bitki, ${sayi(ft.gorunen)} görünen domates; ${ft.katsayi != null ? `uzmanın bildirdiği görünmeyenler eklendi, ×${sayi(ft.katsayi, 2)}` : 'yaprak arkası düzeltmesi YOK, gerçek sayı daha yüksek olabilir'}` : ''})` : k.tonaj.meyveOrnek.length ? ` (${k.tonaj.meyveOrnek.length} örnek)` : ''));
+    satir('Ortalama meyve ağırlığı', `${sayi(dg.agirlik.v, 1)} g` + (fk ? ` (${kay(dg.agirlik)}${dg.agirlik.k === 'foto' ? `: ${sayi(ft.agirlikAdet)} domatesin boyutundan yaklaşık` : ''})` : k.tonaj.agirlikOrnek.length ? ` (${k.tonaj.agirlikOrnek.length} örnek)` : ''));
+    satir('Tahmini toplam meyve', `${sayi(t.meyveAdet)} adet`); satir('Tahmini toplam ürün', `${sayi(t.toplamKg)} kg  (${sayi(t.tonaj, 2)} ton)`); satir(`Hasada uygun (%${sayi(dg.uygun.v, 1)})`, `${sayi(t.uygunKg)} kg` + (fk ? ` (${kay(dg.uygun)})` : '')); satir(`Fire (%${sayi(dg.fire.v, 1)})`, `${sayi(t.fireKg)} kg` + (fk ? ` (${dg.fire.k === 'foto' ? 'yalnızca görünen çürük şüphesi' : 'uzman girişi'})` : '')); satir('Satılabilir', `${sayi(t.satilabilirKg)} kg`, { b: true });
   } else satir('Tonaj', 'Hesaplanmadı. Eksik: ' + H.tonajEksik(k).join(', '));
   const gs = H.gercekSapma(k);
   if (k.tonaj.gercekTartim != null) satir('Gerçek tartım (kantar)', `${sayi(k.tonaj.gercekTartim)} kg` + (gs ? `  (hasada uygun tahmine göre ${gs.fark < 0 ? '−' : '+'}%${sayi(Math.abs(gs.yuzde), 1)})` : ''), { b: true });
@@ -82,13 +85,15 @@ export async function pdfOlustur(k, fotolar, { esik }) {
   bolum('Uzman notları'); paragraf(k.not || 'Not girilmedi.', { p: 10, r: YAZI });
 
   if (fotolar.length) {
+    const sira = ['sera', 'bitki', 'meyve', 'yaprak', 'govde', 'ic'];
+    fotolar = [...fotolar].sort((a, b) => sira.indexOf(a.tur) - sira.indexOf(b.tur) || a.tarih - b.tarih);
     if (T) { bolum('Fotoğraf analizi özeti', 40); satir('Analiz edilen fotoğraf', sayi(T.foto)); satir('Görünen domates (toplam)', sayi(T.toplam)); satir('Çürük şüphesi', sayi(T.curuk));
       y += 1; paragraf('Yapay zekâ analizi prototiptir ve yalnızca görünen domatesleri sayar; kapanmış domatesler sayılmaz. Aynı domates birden çok fotoğrafta tekrar sayılmış olabilir. Boyutlar yaklaşıktır; referans ölçü yoksa mm değil, göreli sınıftır. Fotoğraf açısı ve perspektif ölçümü etkiler. K: küçük, O: orta, B: büyük; mor kutu: çürük şüphesi.', { p: 8.5 }); }
     bolum('Fotoğraflar', 110);
     const c = document.createElement('canvas'), gw = 87, gh = 82;
     for (let i = 0; i < fotolar.length; i += 2) {
       const cift = fotolar.slice(i, i + 2);
-      const alt = cift.map(q => { const o = fotoOzet(q, esik); return [`${i + 1 + cift.indexOf(q)}. ${FOTO_TUR[q.tur]}`, [o && `Görünen ${o.toplam} domates. ` + OLGUNLUK.filter(([z]) => o.olgunluk[z]).map(([z, a]) => `${a} ${o.olgunluk[z]}`).join(', ') + '. ' + KALIBRE.filter(([z]) => o.kalibre[z]).map(([z, a]) => `${a} ${o.kalibre[z]}`).join(', ') + (o.ortMm ? `. Ortalama yaklaşık ${sayi(o.ortMm)} mm` : '') + (o.curuk ? `. Çürük şüphesi ${o.curuk}` : '') + (o.duzeltilen ? `. Elle düzeltilen ${o.duzeltilen}` : ''), q.isaretler?.length && 'Uzman işareti: ' + q.isaretler.map(m => m.tur).join(', '), q.not].filter(Boolean).join('\n')]; });
+      const alt = cift.map(q => { const o = fotoOzet(q, esik); return [`${i + 1 + cift.indexOf(q)}. ${FOTO_TUR[q.tur]}`, [o && `Görünen ${o.toplam} domates. ` + OLGUNLUK.filter(([z]) => o.olgunluk[z]).map(([z, a]) => `${a} ${o.olgunluk[z]}`).join(', ') + '. ' + KALIBRE.filter(([z]) => o.kalibre[z]).map(([z, a]) => `${a} ${o.kalibre[z]}`).join(', ') + (o.ortMm ? `. Ortalama yaklaşık ${sayi(o.ortMm)} mm` : '') + (o.curuk ? `. Çürük şüphesi ${o.curuk}` : '') + (o.duzeltilen ? `. Elle düzeltilen ${o.duzeltilen}` : '') + (q.arkada != null ? `. Görünmeyen (uzman) ${q.arkada}` : ''), q.isaretler?.length && 'Uzman işareti: ' + q.isaretler.map(m => m.tur).join(', '), q.not].filter(Boolean).join('\n')]; });
       const ah = Math.max(...alt.map(a => 6 + (a[1] ? boy(a[1], 8.5, gw) : 0)));
       yer(gh + ah + 6);
       for (const [j, q] of cift.entries()) {

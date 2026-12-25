@@ -1,4 +1,4 @@
-export const SURUM = '0.1.0';
+export const SURUM = '0.2.0';
 export const BUYUK = {
  "onbellek": "buyuk-e9352af96d",
  "model": "yolo26s-e9352af96d",

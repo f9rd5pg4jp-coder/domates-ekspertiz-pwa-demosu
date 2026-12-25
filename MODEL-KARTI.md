@@ -30,7 +30,7 @@ Sera görüntüleri: LaboroTomato. Bu setteki 804 fotoğrafın 563'ünün modeli
 - **Çatlak ve leke otomatik bulunmaz.** Eğitilmiş model yok; uzman fotoğrafta elle işaretler.
 - Yaprak ve gövde fotoğrafları analiz edilmez, yalnızca saklanır.
 - Kapanmış domatesler sayılmaz. Bulanık arka plandakiler kaçabilir.
-- Fotoğraf sayımı tonaj hesabına girmez.
+- "Fotoğraftan" tonaj, gerçek hasatla **karşılaştırılmadı**. Arkada kalanlar yazılmazsa düşük, komşu bitkiler kutulanırsa yüksek çıkar. Ağırlık formülü de tartımla doğrulanmadı.
 
 ## Sonraki adım
 

@@ -1,6 +1,6 @@
 import { h, canli, canliSifirla, canliYenile, kart, bilgi, alan, secim, notAlani, ornekler, tost, pencere, onay, dosyaVer } from './ui.js';
 import * as db from './db.js';
-import { KONTROL, SIDDET, FOTO_TUR, ANALIZLI, OLGUNLUK, KALIBRE, BELIRTI, TESHIS, TEMSIL, yeniKayit, kimlik, fotoOzet, topluOzet, dagilim } from './kayit.js';
+import { KONTROL, SIDDET, FOTO_TUR, ANALIZLI, OLGUNLUK, KALIBRE, BELIRTI, TESHIS, TEMSIL, yeniKayit, kimlik, fotoOzet, topluOzet, fotoTonaj, dagilim } from './kayit.js';
 import { sayi, para, tarihYaz, girdi, yuzdele, sayiOku } from './sayi.js';
 import * as H from './hesap.js';
 import { fotoKucult, imgYukle, modelDurumu, modelIndir, fotoAnaliz, fotoCiz, RENK } from './foto.js';
@@ -17,8 +17,12 @@ let lisans, ayarlar = { uzman: '', esik: [55, 75] }, K, F = [], urls = [], model
 /* ---------- Kayıt durumu ---------- */
 let zaman, bekleyen;
 function degisti() { K.guncelleme = Date.now(); bekleyen = K; clearTimeout(zaman); zaman = setTimeout(kaydet, 400); canliYenile(); }
+let fotoBekleyen, fotoZaman;
+const fotoDegisti = f => { fotoBekleyen = f; clearTimeout(fotoZaman); fotoZaman = setTimeout(fotoKaydet, 400); };
+async function fotoKaydet() { clearTimeout(fotoZaman); const f = fotoBekleyen; fotoBekleyen = null; if (f) try { await db.fotoYaz(f); } catch (e) { mesaj(e); } }
 async function kaydet() {
   clearTimeout(zaman);
+  await fotoKaydet();
   const k = bekleyen; bekleyen = null;
   if (k) try { await db.kayitYaz(k); } catch (e) { bekleyen ||= k; mesaj(e); }
 }
@@ -28,6 +32,9 @@ async function kayitAc(id) {
   if (K?.id !== id) { await kaydet(); K = (await db.kayitOku(id)) || (id === 'hizli' ? yeniKayit('hizli', ayarlar.uzman) : null); }
   if (!K) throw new Error('Kayıt bulunamadı.');
   F = await db.fotolar(id);
+  // Fotoğraftan gelen tonaj değerleri kayıtta da tutulur: liste ve raporlar fotoğrafları açmadan hesaplar
+  const t = fotoTonaj(F, ayarlar.esik);
+  if (JSON.stringify(t) !== JSON.stringify(K.tonaj.foto ?? null)) { K.tonaj.foto = t; if (K.id !== 'hizli' || F.length) await db.kayitYaz(K); }
 }
 const fotoUrl = f => { const u = URL.createObjectURL(f.blob); urls.push(u); return u; };
 
@@ -54,7 +61,7 @@ const cekici = (et, tur, kamera, c = '') => h('label', { class: 'dosya ' + c }, 
     try {
       bekleyen = K; await kaydet();
       let son;
-      for (const d of D) { son = { id: kimlik(), kayitId: K.id, tur, tarih: Date.now(), not: '', isaretler: [], ...(await fotoKucult(d)) }; await db.fotoYaz(son); F.push(son); }
+      for (const d of D) { son = { id: kimlik(), kayitId: K.id, tur, tarih: Date.now(), not: '', isaretler: [], bitkiSay: tur === 'bitki' ? 1 : null, arkada: null, ...(await fotoKucult(d)) }; await db.fotoYaz(son); F.push(son); }
       tost(D.length > 1 ? `${D.length} fotoğraf kaydedildi` : 'Fotoğraf kaydedildi');
       if (D.length === 1 && ANALIZLI.includes(tur)) git(`#/foto/${son.id}`); else ciz();
     } catch (x) { mesaj(x); }
@@ -91,14 +98,15 @@ function bilgiAdimi() {
       canli(() => K.toplamBitki && K.incelenenBitki > K.toplamBitki && bilgi('İncelenen bitki, toplam bitkiden fazla olamaz.', 'kotu'))),
     kart('Ekspertiz', alan('Ekspertiz tarihi', K, 'tarih', { ...d, tur: 'date' }), alan('Uzman adı', K, 'uzman', { ...d, degis: v => { ayarlar.uzman = v; db.ayarYaz('ayarlar', ayarlar); degisti(); } }))];
 }
+const modelKartiGerekirse = () => (K.tonaj.kaynak === 'foto' ? modelKarti() : null);
 const modelKarti = () => {
   if (modelHazir) return null;
   const c = h('i', { style: 'width:0' }), y = h('small', {}, `Bir kez indirilir (${sayi(BUYUK.dosyalar.reduce((a, d) => a + d.boyut, 0) / 1048576)} MB). Sonra internetsiz çalışır.`);
   return kart('Fotoğraf analizi modeli eksik', h('div', { class: 'cubuk' }, c), y, dugme('Modeli indir', async () => { await modelIndir(p => { c.style.width = p * 100 + '%'; y.textContent = `İndiriliyor… %${Math.floor(p * 100)}`; }); modelHazir = true; tost('Model hazır'); ciz(); }));
 };
 function fotoAdimi() {
-  return [modelKarti(), kart('Fotoğraf çek', h('div', { class: 'cekim' }, cekici('📷 Domates', 'meyve', true), cekici('📷 Sera genel', 'sera', true), cekici('📷 Yaprak', 'yaprak', true), cekici('📷 Gövde', 'govde', true)), h('details', {}, h('summary', {}, 'Galeriden ekle'), h('div', { class: 'cekim' }, ['meyve', 'sera', 'yaprak', 'govde'].map(t => cekici(FOTO_TUR[t], t, false, 'ikincil')))),
-    h('small', {}, 'Domates ve sera fotoğrafları analiz edilir. Yaprak ve gövde için otomatik model yoktur; fotoğrafları kayıtta saklanır.')),
+  return [modelKarti(), kart('Fotoğraf çek', h('div', { class: 'cekim' }, cekici('📷 Domates', 'meyve', true), cekici('📷 Sera genel', 'sera', true), cekici('📷 Tek bitki', 'bitki', true), cekici('📷 Yaprak', 'yaprak', true), cekici('📷 Gövde', 'govde', true)), h('details', {}, h('summary', {}, 'Galeriden ekle'), h('div', { class: 'cekim' }, ['meyve', 'sera', 'bitki', 'yaprak', 'govde'].map(t => cekici(FOTO_TUR[t], t, false, 'ikincil')))),
+    h('small', {}, 'Domates, sera ve tek bitki fotoğrafları analiz edilir; “tek bitki” fotoğrafları tonaj hesabında kullanılır. Yaprak ve gövde için otomatik model yoktur; fotoğrafları kayıtta saklanır.')),
     kart(`Fotoğraflar (${F.length})`, F.length ? fotoIzgara(F) : h('p', {}, 'Henüz fotoğraf yok.')), analizKarti()];
 }
 function analizKarti() {
@@ -133,15 +141,36 @@ const tonajSonuc = () => {
   const e = H.tonajEksik(K); if (e.length) return eksikler(e);
   const t = H.tonajHesapla(K);
   return [h('div', { class: 'buyuk' }, 'Tahmini satılabilir ürün', h('b', {}, `${sayi(t.satilabilirTon, 2)} ton`), `${sayi(t.satilabilirKg)} kg`),
-    satir('Tahmini toplam meyve', sayi(t.meyveAdet) + ' adet'), satir('Tahmini toplam ürün', sayi(t.toplamKg) + ' kg'), satir('Tahmini toplam tonaj', sayi(t.tonaj, 2) + ' ton'), satir('Hasada uygun', sayi(t.uygunKg) + ' kg'), satir('Fire', sayi(t.fireKg) + ' kg'), satir('Satılabilir', sayi(t.satilabilirKg) + ' kg'),
+    satir('Tahmini toplam meyve', sayi(t.meyveAdet) + ' adet'), satir('Tahmini toplam ürün', sayi(t.toplamKg) + ' kg'), satir('Tahmini toplam tonaj', sayi(t.tonaj, 2) + ' ton'), satir('Hasada uygun', sayi(t.uygunKg) + ' kg'), satir(`Fire (%${sayi(H.degerler(K).fire.v, 1)}${H.degerler(K).fire.k === 'foto' ? ', fotoğraftan' : ''})`, sayi(t.fireKg) + ' kg'), satir('Satılabilir', sayi(t.satilabilirKg) + ' kg'),
     K.incelenenBitki > 0 && K.toplamBitki && h('small', {}, `Örnekleme oranı: %${sayi((K.incelenenBitki / K.toplamBitki) * 100, 2)} (${sayi(K.incelenenBitki)} / ${sayi(K.toplamBitki)} bitki)`)];
 };
+function bitkiSayisi() {
+  const d = { tur: 'tam', degis: degisti }, n = h('div', { class: 'iki' }, alan('Toplam bitki', K, 'toplamBitki', d), alan('Örneklenen bitki', K, 'incelenenBitki', d));
+  const carp = () => { if (K.siraSayisi > 0 && K.siraBitki > 0) { const i = n.querySelector('input'); i.value = String(K.siraSayisi * K.siraBitki); i.dispatchEvent(new Event('input')); } else degisti(); };
+  return h('div', {}, n, h('details', {}, h('summary', {}, 'Toplamı bilmiyorum, sıralardan hesapla'), h('div', { class: 'iki' }, alan('Sıra sayısı', K, 'siraSayisi', { tur: 'tam', degis: carp }), alan('Bir sıradaki bitki', K, 'siraBitki', { tur: 'tam', degis: carp }))));
+}
+/** Fotoğraftan gelen değer + uzmanın üstüne yazabileceği alan */
+function fotoDeger(ad, anahtar, alanAd, birim, yok, aciklama, ek = {}) {
+  return h('div', {}, canli(() => { const d = H.degerler(K)[anahtar]; const y = birim === '%' ? '%' + sayi(d.v, 1) : `${sayi(d.v, 1)} ${birim}`; return d.v == null ? bilgi(`${ad}: ${yok}`, 'uyari') : [satir(ad, y), h('small', {}, d.k === 'uzman' ? 'Uzman girişi (fotoğraf değerinin yerine kullanılıyor)' : 'Fotoğraftan tahmin. ' + aciklama())]; }),
+    h('details', { open: K.tonaj[alanAd] != null }, h('summary', {}, 'Değiştir'), alan(ad + ' (elle)', K.tonaj, alanAd, { tur: 'sayi', birim, degis: degisti, ipucu: 'Boş bırakırsanız fotoğraftaki değer kullanılır.', ...ek })));
+}
+function tonajGirdi(fire = true) {
+  const t = K.tonaj; t.kaynak ||= 'elle'; t.uygunSinif ||= ['donme', 'turuncu', 'kirmizi'];
+  const sec = secim(t, 'kaynak', [['foto', '📷 Fotoğraftan'], ['elle', '✍ Elle gir']], () => { degisti(); ciz(); }, { ad: 'Tonaj kaynağı' });
+  if (t.kaynak === 'elle') return [sec, bitkiSayisi(), ortVeyaOrnek(t, 'meyveOrnek', 'meyveOrt', 'Bitki başına meyve', 'adet', 'Bir bitkideki meyve', [0, 1000]), h('br'), ortVeyaOrnek(t, 'agirlikOrnek', 'agirlikOrt', 'Meyve ağırlığı', 'gram', 'Bir meyvenin ağırlığı', [1, 2000]), h('br'),
+    yuzdeAlan('Hasada uygun ürün', t, 'uygunOran', [50, 70, 80, 90, 100]), fire && yuzdeAlan('Fire', t, 'fire', [3, 5, 8, 10, 15], 'Fiyat hesabında da bu fire oranı kullanılır.')];
+  const f = t.foto, B = F.filter(x => x.tur === 'bitki');
+  const sinif = h('div', { class: 'secim', role: 'group', 'aria-label': 'Hasada uygun sayılan olgunluklar' }, OLGUNLUK.map(([k, ad]) => { const b = h('button', { type: 'button', class: 'sec', 'aria-pressed': String(t.uygunSinif.includes(k)), onclick: () => { t.uygunSinif = t.uygunSinif.includes(k) ? t.uygunSinif.filter(x => x !== k) : [...t.uygunSinif, k]; b.setAttribute('aria-pressed', String(t.uygunSinif.includes(k))); degisti(); } }, ad); return b; }));
+  return [sec, h('p', {}, 'Seranın farklı yerlerinden birkaç bitkiyi tek tek, baştan aşağı görünecek şekilde çekin ve analiz edin. Yanlarına banka kartı veya cetvel koyarsanız ağırlık da tahmin edilir.'), h('div', { class: 'cekim' }, cekici('📷 Tek bitki çek', 'bitki', true), cekici('Galeriden seç', 'bitki', false, 'ikincil')), fotoIzgara(B), h('br'), bitkiSayisi(),
+    fotoDeger('Bitki başına meyve', 'meyve', 'meyveDuz', 'adet', 'analiz edilmiş tek bitki fotoğrafı gerekli.', () => `${f.bitkiFoto} fotoğraf, ${sayi(f.bitki)} bitki, ${sayi(f.gorunen)} görünen domates.` + (f.katsayi != null ? ` Arkada kalanlar eklendi (×${sayi(f.katsayi, 2)}).` : '')),
+    f?.meyve != null && f.katsayi == null && canli(() => t.meyveDuz == null && bilgi('Yaprak arkasındaki domatesler sayılmadı; tonaj gerçekten düşük çıkabilir. Bitki fotoğrafını açıp arkada kalan domates sayısını yazın.', 'uyari')),
+    fotoDeger('Meyve ağırlığı', 'agirlik', 'agirlikDuz', 'gram', 'kart veya cetvelle ölçülmüş fotoğraf gerekli.', () => `Referans ölçülü ${sayi(f.agirlikAdet)} domatesin boyutundan yaklaşık hesap. Birkaç domates tartıp karşılaştırın; uzun tiplerde hata büyür.`),
+    fotoDeger('Hasada uygun ürün', 'uygun', 'uygunOran', '%', 'analiz edilmiş fotoğraf gerekli.', () => 'Aşağıda seçili olgunluktaki domateslerin oranı.', { enCok: 100 }), sinif,
+    fire && [fotoDeger('Fire', 'fire', 'fire', '%', 'analiz edilmiş fotoğraf gerekli.', () => 'Yalnızca görünen çürük şüphesi.', { enCok: 100 }), canli(() => H.degerler(K).fire.k === 'foto' && bilgi('Nakliye, seçme ve ezilme firesi fotoğraftan bilinemez. “Değiştir”e basıp gerçekçi oranı yazın; yoksa kâr olduğundan yüksek görünür.', 'uyari'))]];
+}
 function tonajAdimi() {
-  const t = K.tonaj, d = { tur: 'tam', degis: degisti };
-  return [kart('Tonaj hesabı', h('div', { class: 'iki' }, alan('Toplam bitki', K, 'toplamBitki', d), alan('Örneklenen bitki', K, 'incelenenBitki', d)),
-    ortVeyaOrnek(t, 'meyveOrnek', 'meyveOrt', 'Bitki başına meyve', 'adet', 'Bir bitkideki meyve', [0, 1000]), h('br'),
-    ortVeyaOrnek(t, 'agirlikOrnek', 'agirlikOrt', 'Meyve ağırlığı', 'gram', 'Bir meyvenin ağırlığı', [1, 2000]), h('br'),
-    yuzdeAlan('Hasada uygun ürün', t, 'uygunOran', [50, 70, 80, 90, 100]), yuzdeAlan('Fire', t, 'fire', [3, 5, 8, 10, 15], 'Fiyat hesabında da bu fire oranı kullanılır.')),
+  const t = K.tonaj;
+  return [modelKartiGerekirse(), kart('Tonaj hesabı', tonajGirdi()),
     kart('Tahmini sonuç', canli(tonajSonuc), h('br'), bilgi(TEMSIL, 'uyari')),
     kart('Gerçek tartım', h('p', {}, 'Hasat sonrası kantar sonucunu buraya girin. Tahminden ayrı tutulur ve hesabı değiştirmez.'), alan('Tartılan miktar', t, 'gercekTartim', { tur: 'sayi', birim: 'kg', degis: degisti }), canli(() => { const g = H.gercekSapma(K); return g && satir('Hasada uygun tahmine göre fark', `${g.fark > 0 ? '+' : g.fark < 0 ? '−' : ''}${sayi(Math.abs(g.fark))} kg (%${sayi(Math.abs(g.yuzde), 1)})`); }))];
 }
@@ -160,10 +189,10 @@ function fiyatSonuc() {
 }
 function fiyatAdimi() {
   const f = K.fiyat, p = { tur: 'sayi', birim: '₺/kg', degis: degisti };
-  const tf = K.id === 'hizli' || H.tonajEksik(K).length ? h('details', { open: K.id === 'hizli' }, h('summary', {}, 'Tonaj bilgileri'), alan('Toplam bitki', K, 'toplamBitki', { tur: 'tam', degis: degisti }), !K.tonaj.meyveOrnek.length && alan('Bitki başına ortalama meyve', K.tonaj, 'meyveOrt', { tur: 'sayi', birim: 'adet', degis: degisti }), !K.tonaj.agirlikOrnek.length && alan('Ortalama meyve ağırlığı', K.tonaj, 'agirlikOrt', { tur: 'sayi', birim: 'gram', degis: degisti }), yuzdeAlan('Hasada uygun ürün', K.tonaj, 'uygunOran', [50, 70, 80, 90, 100])) : null;
+  const tf = K.id === 'hizli' || H.tonajEksik(K).length ? h('details', { open: K.id === 'hizli' }, h('summary', {}, 'Tonaj bilgileri'), tonajGirdi(false)) : null, foto = K.tonaj.kaynak === 'foto';
   return [kart('Fiyat', bilgi('Seradaki bütün ürün tek kilogram fiyatından alınır. Kalibreye göre ayrı fiyat yoktur.'), tf, alan('Üreticinin istediği fiyat', f, 'istenen', p), alan('Teklif ettiğim tek alım fiyatı', f, 'teklif', p), alan('Beklenen satış fiyatı', f, 'satis', p),
     h('h3', {}, 'Ödeme hangi kilo üzerinden?'), secim(f, 'esas', [['tartilan', 'Tartılan (fire dahil)'], ['satilabilir', 'Fire düşülmüş']], degisti, { ad: 'Ödeme esası' })),
-    kart('Giderler ve hedef', giderAlan('Nakliye', f.nakliye), giderAlan('İşçilik', f.iscilik), giderAlan('Diğer giderler', f.diger), yuzdeAlan('Fire', K.tonaj, 'fire', [3, 5, 8, 10, 15], 'Tonaj adımındaki fire ile aynıdır.'),
+    kart('Giderler ve hedef', giderAlan('Nakliye', f.nakliye), giderAlan('İşçilik', f.iscilik), giderAlan('Diğer giderler', f.diger), yuzdeAlan('Fire', K.tonaj, 'fire', [3, 5, 8, 10, 15], 'Tonaj adımındaki fire ile aynıdır.' + (foto ? ' Boşsa fotoğraftaki çürük şüphesi oranı kullanılır; bu, gerçek firenin altında kalabilir.' : '')),
       alan('Hedeflenen kâr', f.hedef, 'v', { tur: 'sayi', degis: degisti }), secim(f.hedef, 'b', [['yuzde', '% (maliyete göre)'], ['toplam', 'Toplam ₺']], degisti, { ad: 'Hedef birimi' }),
       h('details', {}, h('summary', {}, 'Senaryo aralığını değiştir'), h('div', { class: 'iki' }, alan('Düşük', f, 'dusuk', { tur: 'sayi', birim: '−%', enCok: 100, degis: degisti }), alan('Yüksek', f, 'yuksek', { tur: 'sayi', birim: '+%', degis: degisti })))),
     kart('Tahmini sonuç', canli(fiyatSonuc), h('br'), bilgi('Kâr ve maliyet, tahmini tonaja dayanır. Gerçek tartım ve satış fiyatı sonucu değiştirir.', 'uyari'))];
@@ -304,16 +333,18 @@ async function fotoEkrani(id) {
         satir('Çürük şüphesi (mor kutu)', sayi(o.curuk)), o.duzeltilen > 0 && satir('Elle düzeltilen', sayi(o.duzeltilen))],
       h('details', {}, h('summary', {}, 'Model hakkında'), h('p', {}, `YOLO26s domates tespiti + olgunluk sınıflandırıcı, telefonda çalıştı (${sayi(f.analiz.ms / 1000, 1)} sn, ${f.analiz.mod === 'detay' ? 'detaylı' : 'hızlı'} mod). Yaklaşık 100 domatesten 15’ini kaçırabilir, 10 kutudan 1’i yanlış olabilir. Prototiptir; sonucu gözle kontrol edin.`)),
       dugme('Yeniden analiz: hızlı', () => analiz('hizli'), 'ikincil'), dugme('Yeniden analiz: detaylı', () => analiz('detay'), 'ikincil')));
+    if (o && f.tur !== 'meyve') R.unshift(kart('Tonaj hesabı için', alan('Bu fotoğrafta kaç bitki var?', f, 'bitkiSay', { tur: 'tam', birim: 'bitki', degis: () => fotoDegisti(f), ipucu: f.tur === 'sera' ? 'Bitkileri sayabiliyorsanız yazın. Boş bırakırsanız bu fotoğraf tonaja girmez.' : 'Arkadaki veya yandaki bitkilerin domatesleri de kutulandıysa o kutuları silin.' }),
+      canli(() => h('div', { class: 'buyuk' }, 'Bu fotoğraftaki toplam', h('b', {}, sayi(o.toplam + (f.arkada || 0)) + ' domates'), `${sayi(o.toplam)} görünen + ${sayi(f.arkada || 0)} arkada kalan`)), alan('Arkada kalan, fotoğrafta görünmeyen domates', f, 'arkada', { tur: 'tam', birim: 'adet', degis: () => { fotoDegisti(f); canliYenile(); }, ipucu: 'Bitkinin arkasına ve yaprakların altına bakıp yazın. Yazmadığınız bitkilerde uygulama, yazdıklarınızın oranını kullanır. Hiç yoksa 0 yazın.' })));
     R.push(kart('Düzelt ve işaretle', o?.toplam > 0 && h('p', {}, 'Bir domatesi düzeltmek için kutusuna dokunun.'),
       o && dugme('+ Kaçırılan domatesi ekle', () => kipSec({ tur: 'ekle' }, 'Eklenecek domatesin ortasına dokunun.'), 'ikincil'),
       analizli && dugme(f.ref?.b ? `Referans: ${girdi(f.ref.mm)} mm – değiştir` : 'Referans ölçü gir (cetvel / kart)', refSec, 'ikincil'), f.ref && dugme('Referansı kaldır', async () => { f.ref = null; kipSec(null); await yaz(); }, 'ikincil'),
       h('h3', {}, 'Belirti işaretle'), h('div', { class: 'secim' }, BELIRTI.map(b => h('button', { type: 'button', class: 'sec', onclick: () => kipSec({ tur: 'isaret', ad: b }, `${b} görünen noktaya dokunun.`) }, b))),
       h('small', {}, 'Çatlak ve leke otomatik bulunmaz; bu iş için eğitilmiş model henüz yok. Yalnızca çürük şüphesi otomatik işaretlenir. İşaretler hastalık teşhisi değildir.')),
-      kart('Not', notAlani('Fotoğraf açıklaması', f, 'not', () => { clearTimeout(f0.z); f0.z = setTimeout(() => db.fotoYaz(f).catch(mesaj), 400); })),
-      dugme('Fotoğrafı sil', async () => { if (await onay('Fotoğraf silinsin mi?', 'Analiz sonucu da silinir.', 'Sil')) { clearTimeout(f0.z); await db.fotoSil(id); git(geri); } }, 'tehlike'));
+      kart('Not', notAlani('Fotoğraf açıklaması', f, 'not', () => fotoDegisti(f))),
+      dugme('Fotoğrafı sil', async () => { if (await onay('Fotoğraf silinsin mi?', 'Analiz sonucu da silinir.', 'Sil')) { clearTimeout(fotoZaman); fotoBekleyen = null; await db.fotoSil(id); git(geri); } }, 'tehlike'));
     return R;
   }
-  const geri = K.id === 'hizli' ? '#/arac/foto' : `#/kayit/${K.id}/${f.tur === 'ic' ? 'ic' : analizli ? 'foto' : f.tur}`;
+  const geri = f.tur === 'bitki' ? (K.id === 'hizli' ? '#/arac/tonaj' : `#/kayit/${K.id}/tonaj`) : K.id === 'hizli' ? '#/arac/foto' : `#/kayit/${K.id}/${f.tur === 'ic' ? 'ic' : analizli ? 'foto' : f.tur}`;
   await tazele();
   return [ust(FOTO_TUR[f.tur] + ' fotoğrafı', K.uretici, geri, h('button', { 'aria-label': 'Yakınlaştır', onclick: () => kap.classList.toggle('yakin') }, ikon('buyut'))), h('main', {}, yon, kap, sonuc)];
 }
